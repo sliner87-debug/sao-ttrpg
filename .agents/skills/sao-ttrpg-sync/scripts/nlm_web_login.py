@@ -36,7 +36,7 @@ def cdp_call(ws, method: str, params: dict | None = None) -> dict:
     cid = msg_id
     payload = {"id": cid, "method": method, "params": params or {}}
     ws.send(json.dumps(payload))
-    deadline = time.time() + 8.0
+    deadline = time.time() + 30.0
     while time.time() < deadline:
         raw = ws.recv()
         data = json.loads(raw)
@@ -74,8 +74,8 @@ def ensure_cdp_page():
 
     tabs = get_tabs()
     if not tabs:
-        cdp.launch_chrome_process(CDP_PORT, headless=False, profile_name="default")
-        time.sleep(2.5)
+        cdp.launch_chrome_process(CDP_PORT, headless=True, profile_name="default")
+        time.sleep(3.5)
         tabs = get_tabs()
 
     page = None
@@ -93,7 +93,7 @@ def ensure_cdp_page():
         raise RuntimeError("Could not attach to Chrome CDP page")
 
     ws_url = page.get("webSocketDebuggerUrl")
-    ws = websocket.create_connection(ws_url, timeout=8, suppress_origin=True)
+    ws = websocket.create_connection(ws_url, timeout=30, suppress_origin=True)
     cdp_call(ws, "Page.enable")
     cdp_call(
         ws,
