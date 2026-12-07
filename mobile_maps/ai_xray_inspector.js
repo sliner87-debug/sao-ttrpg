@@ -241,6 +241,20 @@
       white-space: nowrap; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.45);
     }
     .xray-addr-btn:hover { filter: brightness(1.12); border-color: #facc15; }
+    .xray-name-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: rgba(14, 116, 144, 0.34); color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.6); border-radius: 999px;
+      padding: 2px 8px; font-size: 10.6px; font-weight: 700; cursor: pointer;
+    }
+    .xray-name-chip:hover { background: #0284c7; color: #fff; border-color: #facc15; }
+    .xray-owner-card-link {
+      display: inline-flex; align-items: center; gap: 4px; text-decoration: none;
+      background: rgba(6, 95, 70, 0.55); color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.7); border-radius: 999px;
+      padding: 2px 9px; font-size: 10.6px; font-weight: 800;
+    }
+    .xray-owner-card-link:hover { background: #059669; color: #fff; }
 
     /* Full-Screen Image Lightbox */
     #xray-lightbox {
@@ -813,6 +827,10 @@
     const urlUsgsTopo = `https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/export?bbox=${bboxTopo}&bboxSR=4326&imageSR=4326&size=512,512&format=png&f=image`;
 
     const jGet = (u) => fetch(u).then(r => r.json()).catch(() => ({}));
+    const jGetFast = (u, ms = 4200) => Promise.race([
+      fetch(u).then(r => r.json()).catch(() => ({})),
+      new Promise(res => setTimeout(() => res({}), ms))
+    ]);
 
     // Parallel Wave 1: 18 Database Queries + Key Vision Base64 Images
     const [
@@ -933,17 +951,24 @@
       return `${a.RESNAME || "Historic Site"} (#${a.NRIS_Refnum || "?"}, ${a.CertDate || ""})`;
     });
 
-    // Parallel Wave 2 (Address/Town-Specific Literature, Archives & Optional Free Search/Street APIs)
+    // Parallel Wave 2 (Address/Town Literature, Public Name-by-Address Registries & Optional Free Search/Street APIs)
     const iaQuery = openSpace.OS_NAME || p0.ST_ADDRESS || townName || "Hunterdon Warren NJ";
     const oaQuery = [townName, countyName, "New Jersey", "geology OR history OR groundwater OR mine"].filter(Boolean).join(" ");
+    const streetOnly = p0.ST_ADDRESS || String(streetAddr).split(",")[0].trim();
+    const streetPrefix = normalizeStreetTokens(streetOnly);
+    const zip5 = String(p0.ZIP5 || (revGeo.address && revGeo.address.Postal) || "").slice(0, 5);
+    const pamsParts = p0.PAMS_PIN ? String(p0.PAMS_PIN).split("_") : [];
+    const njParcelsDirectUrl = pamsParts.length >= 3
+      ? `https://njparcels.com/property/${encodeURIComponent(pamsParts[0])}/${encodeURIComponent(pamsParts[1])}/${encodeURIComponent(pamsParts[2])}`
+      : "";
 
     const wave2Promises = [
-      jGet(`https://archive.org/advancedsearch.php?q=${encodeURIComponent(`"${iaQuery}" AND (${countyName || "New Jersey"})`)}&fl[]=identifier,title,year&rows=5&output=json`),
+      jGet(`https://archive.org/advancedsearch.php?q=${encodeURIComponent(`"${iaQuery}" AND (${countyName || "New Jersey"})`)}&fl[]=identifier,title,creator,year&rows=5&output=json`),
       jGet(`https://api.openalex.org/works?search=${encodeURIComponent(oaQuery)}&per-page=5&mailto=research@sao-gis.org`),
       vault.serperKey ? fetch("https://google.serper.dev/search", {
         method: "POST",
         headers: { "X-API-KEY": vault.serperKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ q: `"${streetAddr}" OR "${p0.ST_ADDRESS || ""}" ${townName} NJ`, num: 6 })
+        body: JSON.stringify({ q: `"${streetOnly}" "${townName}" NJ (owner OR resident OR deed OR "Block ${p0.PCLBLOCK || ""}" OR LLC OR lives OR history)`, num: 8 })
       }).then(r => r.json()).catch(() => ({})) : Promise.resolve({}),
       vault.serperKey ? fetch("https://google.serper.dev/images", {
         method: "POST",
@@ -953,12 +978,72 @@
       vault.tavilyKey ? fetch("https://api.tavily.com/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ api_key: vault.tavilyKey, query: `"${streetAddr}" ${townName} NJ owner deed parcel history`, include_images: true, max_results: 5 })
+        body: JSON.stringify({ api_key: vault.tavilyKey, query: `"${streetOnly}" "${townName}" NJ owner resident deed parcel LLC history`, include_images: true, max_results: 6 })
       }).then(r => r.json()).catch(() => ({})) : Promise.resolve({}),
-      vault.mapillaryToken ? jGet(`https://graph.mapillary.com/images?access_token=${encodeURIComponent(vault.mapillaryToken)}&fields=id,thumb_1024_url,captured_at&bbox=${lon - 0.002},${lat - 0.002},${lon + 0.002},${lat + 0.002}&limit=4`) : Promise.resolve({})
+      vault.mapillaryToken ? jGet(`https://graph.mapillary.com/images?access_token=${encodeURIComponent(vault.mapillaryToken)}&fields=id,thumb_1024_url,captured_at&bbox=${lon - 0.002},${lat - 0.002},${lon + 0.002},${lat + 0.002}&limit=4`) : Promise.resolve({}),
+      // Live Public Name-by-Address Registries (OpenFEC, NJ SBA/PPP Businesses, NJ Certified Businesses & Contacts, ArcGIS Parcel POIs)
+      (zip5 && streetOnly && /^\d+\s+/.test(streetOnly))
+        ? jGetFast(`https://api.open.fec.gov/v1/schedules/schedule_a/?api_key=${encodeURIComponent(vault.dataGovKey || "DEMO_KEY")}&contributor_zip=${encodeURIComponent(zip5)}&contributor_street_1=${encodeURIComponent(streetOnly)}&per_page=10`, 4200)
+        : Promise.resolve({}),
+      (streetPrefix && /^\d+\s+[A-Z0-9]+/.test(streetPrefix))
+        ? jGetFast(`https://data.nj.gov/resource/riep-z5cp.json?$where=${encodeURIComponent(`upper(address) like '%${streetPrefix.replace(/'/g, "")}%'${zip5 ? ` AND zip='${zip5}'` : ""}`)}&$limit=8`, 4000)
+        : Promise.resolve([]),
+      (streetPrefix && /^\d+\s+[A-Z0-9]+/.test(streetPrefix))
+        ? jGetFast(`https://data.nj.gov/resource/8anu-hsjm.json?$where=${encodeURIComponent(`upper(business_address) like '%${streetPrefix.replace(/'/g, "")}%'`)}&$limit=8`, 4000)
+        : Promise.resolve([]),
+      jGetFast(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=*&category=POI&searchExtent=${(lon - 0.00055).toFixed(6)},${(lat - 0.00045).toFixed(6)},${(lon + 0.00055).toFixed(6)},${(lat + 0.00045).toFixed(6)}&maxLocations=8&outFields=PlaceName,Place_addr,Type,Phone&f=json`, 3800)
     ];
 
-    const [iaRes, oaRes, serperWeb, serperImgs, tavilyRes, mapillaryRes] = await Promise.all(wave2Promises);
+    const [iaRes, oaRes, serperWeb, serperImgs, tavilyRes, mapillaryRes, fecRes, njPppRes, njCertBizRes, arcPoiRes] = await Promise.all(wave2Promises);
+
+    // Harvest & Deduplicate Associated Person, Owner, Resident, Business & Estate Names at This Exact Address
+    const discoveredNamesMap = new Map();
+    function addDiscoveredName(rawName, role, source) {
+      const clean = String(rawName || "").replace(/\s+/g, " ").trim();
+      if (!clean || clean.length < 3 || /^none\b|^unknown\b|^n\/a\b|^regulated record$/i.test(clean)) return;
+      const key = clean.toUpperCase();
+      if (!discoveredNamesMap.has(key)) {
+        discoveredNamesMap.set(key, { name: clean, role, source });
+      }
+    }
+
+    if (openSpace.OWNER) addDiscoveredName(openSpace.OWNER, "Preserved Land Owner", "NJGIN OpenSpace");
+    if (openSpace.OS_NAME) addDiscoveredName(openSpace.OS_NAME, "Estate / Tract Name", "NJGIN OpenSpace");
+
+    for (const r of (fecRes.results || [])) {
+      if (!streetPrefix || normalizeStreetTokens(r.contributor_street_1) === streetPrefix) {
+        addDiscoveredName(r.contributor_name, r.contributor_occupation ? `Resident / FEC (${r.contributor_occupation})` : "Resident / FEC Filing", "OpenFEC");
+        if (r.contributor_employer && !/^(none|retired|self|not employed|n\/a)$/i.test(r.contributor_employer.trim())) {
+          addDiscoveredName(r.contributor_employer, "Listed Employer", "OpenFEC");
+        }
+      }
+    }
+    if (Array.isArray(njPppRes)) {
+      for (const r of njPppRes) {
+        if (!streetPrefix || normalizeStreetTokens(r.address) === streetPrefix) {
+          addDiscoveredName(r.businessname, `Registered NJ Business (${r.businesstype || "Entity"})`, "NJ Treasury/SBA");
+        }
+      }
+    }
+    if (Array.isArray(njCertBizRes)) {
+      for (const r of njCertBizRes) {
+        if (!streetPrefix || normalizeStreetTokens(r.business_address) === streetPrefix) {
+          if (r.contact_name) addDiscoveredName(r.contact_name, "Certified Business Contact", "NJ Open Data");
+          if (r.business_name) addDiscoveredName(r.business_name, "NJ Certified Business", "NJ Open Data");
+        }
+      }
+    }
+    for (const c of (arcPoiRes.candidates || [])) {
+      const a = c.attributes || {};
+      if (a.PlaceName && (!streetPrefix || !a.Place_addr || normalizeStreetTokens(a.Place_addr) === streetPrefix)) {
+        addDiscoveredName(a.PlaceName, a.Type || "Registered Place/Entity", "ArcGIS Directory");
+      }
+    }
+    for (const r of (njNjems.results || [])) {
+      const a = r.attributes || {};
+      if (a.PREF_NAME || a.PI_NAME) addDiscoveredName(a.PREF_NAME || a.PI_NAME, "NJDEP Facility Permittee", "NJEMS");
+    }
+    const discoveredNames = Array.from(discoveredNamesMap.values());
 
     const iaDocs = (iaRes.response && iaRes.response.docs) || [];
     const oaWorks = (oaRes.results || []).slice(0, 5).map(w => ({
@@ -1112,11 +1197,12 @@
     ];
 
     lastContext = {
-      lat, lon, streetAddr, townName, countyName, propClassDesc, bldgCount,
+      lat, lon, streetAddr, streetOnly, zip5, njParcelsDirectUrl,
+      townName, countyName, propClassDesc, bldgCount,
       parcel: p0, neighborParcels, openSpace, elevFt, slackMargin, soilStr,
       femaStr, wetlandHits, geoHits, envHits, luHits, epaHits, nrhpHits,
       nearbyFeatures, wikiHits, wikidataHits, oaWorks, iaDocs, overlayPixels,
-      liveWebSnippets,
+      liveWebSnippets, discoveredNames,
       visionImages: [b64Ortho2020, b64Ir2020, b64Bw1930, b64LidarHill, b64LidarSlope].filter(Boolean)
     };
 
@@ -1143,6 +1229,11 @@
             <input id="xray-addr-input" type="text" class="xray-addr-edit" value="${escapeHtml(streetAddr)}" placeholder="Type address or lat, lon..."/>
             <button type="button" id="btn-xray-addr-search" class="xray-addr-btn" title="Geocode &amp; Inspect This Address">🔍 Search</button>
           </span>
+          <span style="align-self:center;">Associated Names:</span>
+          <span class="xray-addr-row">
+            <input id="xray-names-input" type="text" class="xray-addr-edit" value="${escapeHtml(discoveredNames.map(d => d.name).join("; "))}" placeholder="Sweep all internet names (or type a name)..."/>
+            <button type="button" id="btn-xray-names-search" class="xray-addr-btn" title="Search across the entire internet for names linked to this property address">🕵️ Names</button>
+          </span>
           <span>Municipality:</span><span>${escapeHtml(townName)} (${escapeHtml(countyName)})</span>
           <span>Property Class:</span><span><b>${escapeHtml(propClassDesc)}</b> (${bldgCount} mapped footprints &le;55m)</span>
           ${p0.PAMS_PIN ? `<span>Block / Lot:</span><span>Block <b>${escapeHtml(p0.PCLBLOCK)}</b>, Lot <b>${escapeHtml(p0.PCLLOT)}</b> (<code>${escapeHtml(p0.PAMS_PIN)}</code>)</span>` : ""}
@@ -1151,6 +1242,17 @@
           ${p0.DEED_BOOK ? `<span>Deed &amp; Valuation:</span><span>Book <b>${escapeHtml(p0.DEED_BOOK)}</b>, Pg <b>${escapeHtml(p0.DEED_PAGE)}</b> | Last Sale: <b>$${Number(p0.SALE_PRICE || 0).toLocaleString()}</b> | Assessed: <b>$${Number(p0.NET_VALUE || 0).toLocaleString()}</b></span>` : ""}
           ${openSpace.OS_NAME ? `<span>Preserved Estate:</span><span><b>${escapeHtml(openSpace.OS_NAME)}</b> (${escapeHtml(openSpace.AGENCY || openSpace.OWNER || "")})</span>` : ""}
         </div>
+
+        <div id="xray-names-panel" style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(56,189,248,0.22);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px;">
+            <span style="font-size:10.8px; font-weight:800; color:#38bdf8; text-transform:uppercase;">👤 Worldwide Internet Name-at-Address References</span>
+            <button type="button" id="btn-burst-names" class="xray-btn-sec" style="padding:2px 7px; font-size:10px;">🚀 Top 4 Name Sites</button>
+          </div>
+          <div id="xray-discovered-chips" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px;"></div>
+          <div id="xray-name-engine-links" class="osint-links" style="margin-bottom:5px;"></div>
+          <div id="xray-names-ai-out" style="font-size:11.4px; color:#e2e8f0; white-space:pre-wrap; background:rgba(2,6,23,0.65); border:1px solid #334155; border-radius:6px; padding:7px 9px; display:none; max-height:240px; overflow-y:auto;"></div>
+        </div>
+
         ${neighborParcels.length ? `
           <details style="margin-top:6px; font-size:11px; color:#cbd5e1;">
             <summary style="cursor:pointer; color:#38bdf8; font-weight:700;">View ${neighborParcels.length} Adjacent Neighbor Parcels (&le;85m)</summary>
@@ -1216,8 +1318,9 @@
       </div>
     `;
 
-    // Bind editable Address field + Search button & neighbor 1-tap jump buttons
+    // Bind editable Address field + Associated Names Sweep controls & neighbor 1-tap jump buttons
     bindAddressSearchControls(body);
+    bindAssociatedNamesControls(body, lastContext);
     body.querySelectorAll(".xray-nbr-jump").forEach((nb) => {
       nb.addEventListener("click", () => {
         const nLat = parseFloat(nb.dataset.lat);
@@ -1270,8 +1373,12 @@
       `- Sampled Local Geophysical Overlay Pixels: ${JSON.stringify(ctx.overlayPixels)}\n` +
       `- Nearby Subsurface Boreholes, Earthquakes, LiDAR Anomalies & SAO Sites (<=3 mi): ${JSON.stringify(ctx.nearbyFeatures)}\n` +
       `- Academic Literature (OpenAlex) & Archives: Papers=${JSON.stringify(ctx.oaWorks.map(w => w.title))} | Archive=${JSON.stringify(ctx.iaDocs.map(d => d.title))} | Landmarks=${JSON.stringify(ctx.wikiHits.map(w => w.title))}\n` +
-      `- Live Federated Web Snippets: ${JSON.stringify(ctx.liveWebSnippets.slice(0, 5))}\n\n` +
-      `deliver a detailed, structured briefing under 4 headings:\n` +
+      `- Live Federated Web Snippets: ${JSON.stringify(ctx.liveWebSnippets.slice(0, 5))}\n` +
+      `- Public Registry Names Found at Exact Address: ${JSON.stringify((ctx.discoveredNames || []).map(d => `${d.name} [${d.role}]`))}\n\n` +
+      `IMPORTANT FIRST LINE: Start your response with a single line formatted strictly as:\n` +
+      `FOUND_NAMES: Name 1 (Role/Source); Name 2 (Role/Source)\n` +
+      `(Include every verifiable person, owner, resident, LLC, business, trust, or estate name tied to this exact street address or parcel across public records/search; write FOUND_NAMES: None in open index if zero specific names are verified — never invent or guess names.)\n\n` +
+      `Then deliver a detailed, structured briefing under 4 headings:\n` +
       `[A] Property, Deed, Tax Valuation & Associated Names/Neighbors Analysis\n` +
       `[B] 95-Year Aerial Time-Machine (1930 vs 2020), Near-Infrared & 1m Bare-Earth LiDAR Slope Forensics\n` +
       `[C] Subsurface Bedrock, Aquifer, Mine/Fault, Flood/Wetland & Contamination Cross-Correlation\n` +
@@ -1433,6 +1540,7 @@
       try {
         const resText = await fn();
         outEl.textContent = resText;
+        harvestAiFoundNamesIntoUI(ctx, resText);
         return;
       } catch (err) {
         errors.push(`${name}: ${err.message || err}`);
@@ -1441,6 +1549,241 @@
 
     // Ultimate zero-failure fallback
     outEl.textContent = buildDeterministicForensicsReport(ctx, `⚠️ Cloud AI notice (${errors.join(" | ")}) — Displaying Offline 20-DB Forensics Report:`);
+  }
+
+  function buildNameEngineLinks(ctx, focusedName) {
+    const exact = ctx.streetOnly || ctx.streetAddr;
+    const town = ctx.townName || "";
+    const zip = ctx.zip5 || "";
+    const blk = (ctx.parcel && ctx.parcel.PCLBLOCK) || "";
+    const lot = (ctx.parcel && ctx.parcel.PCLLOT) || "";
+    const nm = String(focusedName || "").trim();
+    const isSingleFocusedName = nm && !nm.includes(";");
+
+    if (isSingleFocusedName) {
+      const qExact = `"${nm}" "${exact}" "${town}"`;
+      const qBroad = `"${nm}" "${town}" NJ`;
+      return [
+        ["Google Name+Addr", `https://www.google.com/search?q=${encodeURIComponent(qExact)}`],
+        ["Google Name+Town", `https://www.google.com/search?q=${encodeURIComponent(`${qBroad} (owner OR deed OR resident OR LLC OR permit)`)}`],
+        ["Municipal/Deed PDFs", `https://www.google.com/search?q=${encodeURIComponent(`"${nm}" "${town}" filetype:pdf`)}`],
+        ["NJParcels By Name", `https://www.google.com/search?q=${encodeURIComponent(`site:njparcels.com "${nm}" "${town}"`)}`],
+        ["FastPeopleSearch", `https://www.google.com/search?q=${encodeURIComponent(`site:fastpeoplesearch.com "${nm}" "${town}" NJ`)}`],
+        ["TruePeopleSearch", `https://www.google.com/search?q=${encodeURIComponent(`site:truepeoplesearch.com "${nm}" "${town}" NJ`)}`],
+        ["ClustrMaps", `https://www.google.com/search?q=${encodeURIComponent(`site:clustrmaps.com "${nm}" "${exact}" OR "${town}"`)}`],
+        ["Whitepages", `https://www.google.com/search?q=${encodeURIComponent(`site:whitepages.com "${nm}" "${town}" NJ`)}`],
+        ["Yandex Uncensored", `https://yandex.com/search/?text=${encodeURIComponent(qExact)}`],
+        ["Brave Name+Addr", `https://search.brave.com/search?q=${encodeURIComponent(qExact)}`],
+        ["DuckDuckGo", `https://duckduckgo.com/?q=${encodeURIComponent(qExact)}`],
+        ["JudyRecords Courts", `https://www.judyrecords.com/record/search?search=${encodeURIComponent(`${nm} ${town} NJ`)}`],
+        ["OpenCorporates", `https://opencorporates.com/officers?q=${encodeURIComponent(nm)}&jurisdiction_code=us_nj`],
+        ["News / Obituaries", `https://www.google.com/search?q=${encodeURIComponent(`"${nm}" "${town}" (obituary OR estate OR married OR business OR notice)`)}`]
+      ];
+    }
+
+    const revSlug = encodeURIComponent(`${exact}-${town}-NJ-${zip}`.replace(/[^A-Za-z0-9-]+/g, "-").replace(/-+/g, "-"));
+    const allNamesDork = `"${exact}" "${town}" ("owner" OR "resident" OR "lives at" OR "lived at" OR "deed" OR "Block ${blk}" OR "LLC" OR "applicant" OR "obituary")`;
+    return [
+      ...(ctx.njParcelsDirectUrl ? [["📜 Exact Tax Owner Card", ctx.njParcelsDirectUrl]] : [["NJParcels Owner Lookup", `https://www.google.com/search?q=${encodeURIComponent(`site:njparcels.com "${exact}" "${town}" Block ${blk} Lot ${lot}`)}`]]),
+      ["FastPeople (By Addr)", `https://www.google.com/search?q=${encodeURIComponent(`site:fastpeoplesearch.com "${exact}" "${town}" NJ`)}`],
+      ["TruePeople (By Addr)", `https://www.google.com/search?q=${encodeURIComponent(`site:truepeoplesearch.com "${exact}" "${town}" NJ`)}`],
+      ["ClustrMaps Residents", `https://www.google.com/search?q=${encodeURIComponent(`site:clustrmaps.com "${exact}" "${town}"`)}`],
+      ["That'sThem Reverse Addr", `https://thatsthem.com/address/${revSlug}`],
+      ["Whitepages Address", `https://www.google.com/search?q=${encodeURIComponent(`site:whitepages.com "${exact}" "${town}" NJ`)}`],
+      ["Google All Names @ Addr", `https://www.google.com/search?q=${encodeURIComponent(allNamesDork)}`],
+      ["Minutes & Deed PDFs", `https://www.google.com/search?q=${encodeURIComponent(`"${exact}" "${town}" filetype:pdf`)}`],
+      ["Yandex Reverse Addr", `https://yandex.com/search/?text=${encodeURIComponent(`"${exact}" "${town}" NJ`)}`],
+      ["Brave Reverse Addr", `https://search.brave.com/search?q=${encodeURIComponent(allNamesDork)}`],
+      ["DuckDuckGo Names", `https://duckduckgo.com/?q=${encodeURIComponent(allNamesDork)}`],
+      ["JudyRecords Courts", `https://www.judyrecords.com/record/search?search=${encodeURIComponent(`"${exact}" ${town}`)}`],
+      ["OpenCorporates Addr", `https://opencorporates.com/companies?q=${encodeURIComponent(`${exact} ${town}`)}`],
+      ["News & Obituaries", `https://www.google.com/search?q=${encodeURIComponent(`"${exact}" "${town}" (obituary OR estate OR family OR resident)`)}`]
+    ];
+  }
+
+  function renderAssociatedNamesChipsAndLinks(ctx, focusedName = "") {
+    const chipsEl = document.getElementById("xray-discovered-chips");
+    const linksEl = document.getElementById("xray-name-engine-links");
+    const inpEl = document.getElementById("xray-names-input");
+    if (!chipsEl || !linksEl) return;
+
+    let chipsHtml = "";
+    if (ctx.njParcelsDirectUrl) {
+      chipsHtml += `<a class="xray-owner-card-link" href="${escapeHtml(ctx.njParcelsDirectUrl)}" target="_blank" rel="noopener" title="Open Official NJ MOD-IV Tax &amp; Owner Record for Block ${escapeHtml(ctx.parcel.PCLBLOCK || "")} Lot ${escapeHtml(ctx.parcel.PCLLOT || "")}">📜 Official Owner &amp; Tax Card (Blk ${escapeHtml(ctx.parcel.PCLBLOCK || "?")} / Lot ${escapeHtml(ctx.parcel.PCLLOT || "?")}) ↗</a>`;
+    }
+    if ((ctx.discoveredNames || []).length) {
+      chipsHtml += ctx.discoveredNames.map((d, i) =>
+        `<button type="button" class="xray-name-chip" data-nidx="${i}" title="${escapeHtml(d.role + " — " + d.source)}">👤 ${escapeHtml(d.name)} <span style="opacity:0.72;font-weight:400;">(${escapeHtml(d.source)})</span></button>`
+      ).join("");
+      chipsHtml += `<button type="button" class="xray-name-chip" data-clear="1" style="background:rgba(30,41,59,0.9);border-color:#475569;">↺ All Address Names</button>`;
+    } else {
+      chipsHtml += `<span style="font-size:10.6px; color:#94a3b8;">0 names in open FEC/SBA/NJEMS tables — tap <b>🕵️ Names</b> or <b>📜 Official Owner Card</b> to sweep the full web!</span>`;
+    }
+    chipsEl.innerHTML = chipsHtml;
+
+    chipsEl.querySelectorAll("button.xray-name-chip").forEach((b) => {
+      b.addEventListener("click", () => {
+        if (b.dataset.clear === "1") {
+          if (inpEl) inpEl.value = "";
+          renderAssociatedNamesChipsAndLinks(ctx, "");
+          return;
+        }
+        const item = ctx.discoveredNames[Number(b.dataset.nidx || 0)];
+        if (item && inpEl) {
+          inpEl.value = item.name;
+          renderAssociatedNamesChipsAndLinks(ctx, item.name);
+          runInternetNameSweep(ctx, item.name);
+        }
+      });
+    });
+
+    const engines = buildNameEngineLinks(ctx, focusedName);
+    linksEl.innerHTML = engines.map(([lbl, u]) => `<a class="osint-btn" href="${u}" target="_blank" rel="noopener">${escapeHtml(lbl)} ↗</a>`).join("");
+  }
+
+  function harvestAiFoundNamesIntoUI(ctx, aiText) {
+    if (!ctx || !aiText) return;
+    const m = String(aiText).match(/FOUND_NAMES:\s*([^\n\r]+)/i);
+    if (!m || !m[1]) return;
+    const rawLine = m[1].trim();
+    if (/^none\b|^n\/a\b|^no\s+(verified|specific|public)/i.test(rawLine)) return;
+
+    const existing = new Set((ctx.discoveredNames || []).map(d => d.name.toUpperCase()));
+    let added = false;
+    for (const part of rawLine.split(/[;|]/)) {
+      const cleaned = part.replace(/^\s*[-•*]\s*/, "").trim();
+      if (!cleaned) continue;
+      const roleMatch = cleaned.match(/^([^(]+?)(?:\s*\(([^)]+)\))?$/);
+      const nm = (roleMatch ? roleMatch[1] : cleaned).trim();
+      const rl = (roleMatch && roleMatch[2] ? roleMatch[2] : "Web Reference").trim();
+      if (nm.length >= 3 && nm.length <= 70 && !/^none\b|^unknown\b/i.test(nm) && !existing.has(nm.toUpperCase())) {
+        existing.add(nm.toUpperCase());
+        ctx.discoveredNames.push({ name: nm, role: rl, source: "Web OSINT" });
+        added = true;
+      }
+    }
+    if (added) {
+      const inpEl = document.getElementById("xray-names-input");
+      if (inpEl && (!inpEl.value.trim() || inpEl.dataset.userEdited !== "1")) {
+        inpEl.value = ctx.discoveredNames.map(d => d.name).join("; ");
+      }
+      renderAssociatedNamesChipsAndLinks(ctx, "");
+    }
+  }
+
+  async function runInternetNameSweep(ctx, queryName) {
+    const box = document.getElementById("xray-names-ai-out");
+    const btn = document.getElementById("btn-xray-names-search");
+    if (!box || !ctx) return;
+    box.style.display = "block";
+    const vault = getVault();
+    const cleanFocus = String(queryName || "").trim();
+    const isSpecific = cleanFocus && !cleanFocus.includes(";");
+    renderAssociatedNamesChipsAndLinks(ctx, isSpecific ? cleanFocus : "");
+
+    const origTxt = btn ? btn.textContent : "🕵️ Names";
+    if (btn) { btn.textContent = "⏳..."; btn.disabled = true; }
+
+    try {
+      box.textContent = isSpecific
+        ? `🕵️ Sweeping internet & public records for "${cleanFocus}" in reference to "${ctx.streetAddr}"...`
+        : `🕵️ Sweeping internet, directories, municipal PDFs & registries for ALL names referenced at "${ctx.streetAddr}"...`;
+
+      // Optional live Serper/Tavily targeted name sweep
+      let extraSnippets = [];
+      const targetedDork = isSpecific
+        ? `"${cleanFocus}" ("${ctx.streetOnly || ctx.streetAddr}" OR "${ctx.townName}") NJ`
+        : `"${ctx.streetOnly || ctx.streetAddr}" "${ctx.townName}" NJ (owner OR resident OR deed OR "Block ${ctx.parcel.PCLBLOCK || ""}" OR LLC OR family OR applicant)`;
+
+      if (vault.serperKey) {
+        const sr = await fetch("https://google.serper.dev/search", {
+          method: "POST",
+          headers: { "X-API-KEY": vault.serperKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ q: targetedDork, num: 8 })
+        }).then(r => r.json()).catch(() => ({}));
+        extraSnippets.push(...(sr.organic || []).map(x => `${x.title}: ${x.snippet} (${x.link})`));
+      }
+      if (vault.tavilyKey) {
+        const tr = await fetch("https://api.tavily.com/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ api_key: vault.tavilyKey, query: targetedDork, max_results: 6 })
+        }).then(r => r.json()).catch(() => ({}));
+        extraSnippets.push(...(tr.results || []).map(x => `${x.title}: ${x.content} (${x.url})`));
+      }
+
+      const sweepPrompt =
+        `You are an OSINT Public Records & Property-Address Name Investigator.\n` +
+        `Target Property Address: "${ctx.streetAddr}" (Street: "${ctx.streetOnly}", Municipality: ${ctx.townName}, ${ctx.countyName}, ZIP: ${ctx.zip5})\n` +
+        `Cadastral IDs: Block ${ctx.parcel.PCLBLOCK || "N/A"}, Lot ${ctx.parcel.PCLLOT || "N/A"}, PAMS PIN ${ctx.parcel.PAMS_PIN || "N/A"}, Deed Book ${ctx.parcel.DEED_BOOK || "N/A"} Page ${ctx.parcel.DEED_PAGE || "N/A"}, Last Sale $${Number(ctx.parcel.SALE_PRICE || 0).toLocaleString()}\n` +
+        `Already Found Registry Names at Address: ${JSON.stringify(ctx.discoveredNames)}\n` +
+        `Live Web Snippets: ${JSON.stringify([...extraSnippets, ...ctx.liveWebSnippets.map(s => `${s.title}: ${s.snippet}`)])}\n` +
+        (isSpecific
+          ? `FOCUSED NAME QUERY: Search thoroughly across public records and the open web for "${cleanFocus}" in connection with "${ctx.streetAddr}", ${ctx.townName}, deeds, businesses/LLCs, municipal minutes, permits, court records, or historical archives.\n`
+          : `EXHAUSTIVE ADDRESS-TO-NAMES SWEEP: Search thoroughly for EVERY person name, property owner, resident, past grantor/grantee, family name, registered LLC/business, contractor, or municipal zoning/planning applicant listed anywhere on the internet in reference to "${ctx.streetAddr}" (or Block ${ctx.parcel.PCLBLOCK || "?"} Lot ${ctx.parcel.PCLLOT || "?"}).\n`) +
+        `Start line 1 strictly with: FOUND_NAMES: Name 1 (Role/Source); Name 2 (Role/Source) (never fabricate names — only report verifiable public hits; write FOUND_NAMES: None in open index if none found).\n` +
+        `Then provide a concise bulleted report of every found name, its exact connection/source, and which 1-tap portal above (e.g. Official Owner Card, FastPeopleSearch, ClustrMaps, Municipal PDFs, JudyRecords) holds deeper records.`;
+
+      const gemKey = vault.geminiKey1 || vault.geminiKey2 || vault.geminiKey3;
+      if (gemKey && vault.provider !== "free_cloud" && vault.provider !== "local_heuristic") {
+        const GoogleGenAI = await loadGoogleGenAI();
+        const client = new GoogleGenAI({ apiKey: gemKey, apiVersion: "v1beta" });
+        const inter = await client.interactions.create({
+          model: vault.geminiModel || "gemini-4-carbon",
+          input: sweepPrompt,
+          tools: [{ type: "google_search" }, { type: "google_maps", latitude: ctx.lat, longitude: ctx.lon }]
+        });
+        const cites = [];
+        for (const st of (inter.steps || [])) {
+          for (const cb of (st.content || [])) {
+            for (const ann of (cb.annotations || [])) {
+              if (ann.url || ann.uri) cites.push(`• ${ann.title || "Web Source"}: ${ann.url || ann.uri}`);
+            }
+          }
+        }
+        const outTxt = (inter.output_text || "No text.") + (cites.length ? `\n\nSources:\n${[...new Set(cites)].join("\n")}` : "");
+        box.textContent = outTxt;
+        harvestAiFoundNamesIntoUI(ctx, outTxt);
+      } else {
+        const freeTxt = await callFreePollinationsCloud(sweepPrompt);
+        box.textContent = `🟢 [Free Cloud Name Sweep${extraSnippets.length ? " + Live Web Search Hits" : ""}]\n` + freeTxt;
+        harvestAiFoundNamesIntoUI(ctx, freeTxt);
+      }
+    } catch (err) {
+      box.textContent = `⚠️ Name sweep notice (${err.message || err}). Use the 14 direct Name-at-Address buttons right above (starting with '📜 Official Owner & Tax Card' and 'FastPeople / ClustrMaps') to view all listed names directly!`;
+    } finally {
+      if (btn) { btn.textContent = origTxt; btn.disabled = false; }
+    }
+  }
+
+  function bindAssociatedNamesControls(rootEl, ctx) {
+    renderAssociatedNamesChipsAndLinks(ctx, "");
+    const inp = rootEl.querySelector("#xray-names-input");
+    const btn = rootEl.querySelector("#btn-xray-names-search");
+    const burst = rootEl.querySelector("#btn-burst-names");
+    if (inp) {
+      inp.addEventListener("input", () => {
+        inp.dataset.userEdited = "1";
+        const val = inp.value.trim();
+        renderAssociatedNamesChipsAndLinks(ctx, (!val.includes(";") ? val : ""));
+      });
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          runInternetNameSweep(ctx, inp.value);
+        }
+      });
+    }
+    if (btn) {
+      btn.addEventListener("click", () => runInternetNameSweep(ctx, inp ? inp.value : ""));
+    }
+    if (burst) {
+      burst.addEventListener("click", () => {
+        const focused = inp && !inp.value.includes(";") ? inp.value.trim() : "";
+        const links = buildNameEngineLinks(ctx, focused);
+        links.slice(0, 4).forEach(([, u]) => window.open(u, "_blank", "noopener"));
+      });
+    }
   }
 
   async function runDeepResearchAgent(ctx) {
