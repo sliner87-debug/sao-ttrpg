@@ -42,7 +42,7 @@
 <script>
   const center = [40.761595, -74.972016];
   const bounds = [[40.544204, -75.259027], [40.978987, -74.685005]];
-  const map = L.map('map', { center: center, zoom: 11 });
+  const map = L.map('map', { center: center, zoom: 11 }); window.map = map;
 
   // Base Layers
   const njgin2020 = L.tileLayer('https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2020_NJ_WM/MapServer/tile/{z}/{y}/{x}', { attribution: 'NJGIN 2020 (0.5-1 ft)', maxZoom: 20 }).addTo(map);
@@ -145,5 +145,6 @@
   bindS('sHs', hs3dep); bindS('sEl', ovElev); bindS('sSl', ovSlope);
   bindS('sMg', ovMag); bindS('sUr', ovUr); bindS('sTh', ovTherm); bindS('sNd', ovNdvi);
 </script>
+  <script type="module" src="ai_xray_inspector.js"></script>
 </body>
 </html>

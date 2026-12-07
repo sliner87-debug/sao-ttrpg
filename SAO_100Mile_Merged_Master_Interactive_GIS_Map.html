@@ -836,7 +836,7 @@
       minZoom: 7,
       maxZoom: 21,
       zoomControl: true
-    });
+    }); window.map = map;
 
     // Set up dedicated dual comparison panes
     map.createPane('leftComparePane');
@@ -2461,5 +2461,6 @@
     </div>
   </div>
 
+  <script type="module" src="mobile_maps/ai_xray_inspector.js"></script>
 </body>
 </html>

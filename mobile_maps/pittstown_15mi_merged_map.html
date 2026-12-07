@@ -53,7 +53,7 @@
 <script>
   const center = [40.593973, -74.970556];
   const bboxBounds = [[40.376581, -75.256846], [40.811364, -74.684266]];
-  const map = L.map('map', { center: center, zoom: 11 });
+  const map = L.map('map', { center: center, zoom: 11 }); window.map = map;
 
   // Base Layers (Optical, Aerial, Satellite, Geology, Topo)
   const njgin2020 = L.tileLayer(
@@ -254,5 +254,6 @@
     ndwiOverlay.setOpacity(parseFloat(e.target.value)); }); document.getElementById('emitOpacity').addEventListener('input', (e) => { emitMineralLocal.setOpacity(parseFloat(e.target.value)); }); document.getElementById('magOpacity').addEventListener('input', (e) => { aeromagLocal.setOpacity(parseFloat(e.target.value)); }); document.getElementById('radOpacity').addEventListener('input', (e) => { uraniumLocal.setOpacity(parseFloat(e.target.value));
   });
 </script>
+  <script type="module" src="ai_xray_inspector.js"></script>
 </body>
 </html>
