@@ -220,6 +220,28 @@
     }
     .free-key-chip code { color: #34d399; font-weight: 700; }
 
+    /* Editable Address Field & Search Button */
+    .xray-addr-row {
+      display: flex; gap: 5px; align-items: center; width: 100%;
+    }
+    .xray-addr-edit {
+      flex: 1; min-width: 0; background: #020617; color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.8); border-radius: 6px;
+      padding: 5px 8px; font-size: 11.8px; font-weight: 700;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .xray-addr-edit:focus {
+      outline: none; border-color: #facc15; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.28);
+    }
+    .xray-addr-btn {
+      flex-shrink: 0; padding: 5px 10px; border-radius: 6px;
+      border: 1px solid #38bdf8;
+      background: linear-gradient(135deg, #0284c7, #6d28d9);
+      color: #ffffff; font-size: 11.3px; font-weight: 800; cursor: pointer;
+      white-space: nowrap; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.45);
+    }
+    .xray-addr-btn:hover { filter: brightness(1.12); border-color: #facc15; }
+
     /* Full-Screen Image Lightbox */
     #xray-lightbox {
       position: fixed; inset: 0; z-index: 5000; background: rgba(2, 6, 23, 0.94);
@@ -385,7 +407,19 @@
         <button id="btn-xray-close" style="background:#be123c; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-weight:700; cursor:pointer;">✕</button>
       </div>
     </div>
-    <div class="xray-body" id="xray-body"></div>
+    <div class="xray-body" id="xray-body">
+      <div class="xray-card">
+        <h4>🏛️ Search Any Property Address or Coordinates</h4>
+        <div class="xray-kv">
+          <span style="align-self:center;">Address:</span>
+          <span class="xray-addr-row">
+            <input id="xray-addr-input" type="text" class="xray-addr-edit" value="" placeholder="e.g. 12 Prosper Way, Washington, NJ 07882"/>
+            <button type="button" id="btn-xray-addr-search" class="xray-addr-btn">🔍 Search</button>
+          </span>
+        </div>
+        <div style="font-size:11px; color:#94a3b8; margin-top:6px;">Type any street address (or <code>lat, lon</code>) and tap <b>🔍 Search</b>, or turn on <b>🔍 X-Ray v2.0</b> and tap any house or woods coordinate on the map.</div>
+      </div>
+    </div>
   `;
   document.body.appendChild(drawer);
 
@@ -569,6 +603,102 @@
     return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
+  function pointInRing(x, y, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i][0], yi = ring[i][1];
+      const xj = ring[j][0], yj = ring[j][1];
+      const intersect = ((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / ((yj - yi) || 1e-12) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function normalizeStreetTokens(s) {
+    return String(s || "").split(",")[0].toUpperCase().replace(/[^A-Z0-9\s]/g, " ").trim().split(/\s+/).slice(0, 2).join(" ");
+  }
+
+  async function searchAndInspectAddress(rawQuery, btnEl) {
+    const q = String(rawQuery || "").trim();
+    if (!q) return;
+    const leafletMap = findLeafletMap();
+    if (!leafletMap) return;
+
+    const origLabel = btnEl ? btnEl.textContent : "🔍 Search";
+    if (btnEl) {
+      btnEl.textContent = "⏳...";
+      btnEl.disabled = true;
+    }
+
+    try {
+      // 1. Check direct "lat, lon" coordinate input
+      const coordMatch = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+      if (coordMatch) {
+        const cLat = parseFloat(coordMatch[1]);
+        const cLon = parseFloat(coordMatch[2]);
+        if (!isNaN(cLat) && !isNaN(cLon) && Math.abs(cLat) <= 90 && Math.abs(cLon) <= 180) {
+          leafletMap.setView([cLat, cLon], Math.max(leafletMap.getZoom(), 18));
+          await inspectCoordinate(leafletMap, cLat, cLon, "");
+          return;
+        }
+      }
+
+      // 2. Geocode via ArcGIS World Geocoder
+      const geoUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(q)}&maxLocations=4&outFields=Match_addr,Addr_type,StAddr,City&f=json`;
+      const geoRes = await fetch(geoUrl).then(r => r.json()).catch(() => ({}));
+      const cand = (geoRes.candidates || [])[0];
+      if (!cand || !cand.location) {
+        alert(`Could not geocode address: "${q}". Try adding City, State, or ZIP (or enter "lat, lon").`);
+        return;
+      }
+
+      let targetLat = cand.location.y;
+      let targetLon = cand.location.x;
+      const wantedPrefix = normalizeStreetTokens(q);
+
+      // 3. Snap directly to exact NJGIN parcel polygon centroid if matching ST_ADDRESS exists nearby
+      if (wantedPrefix && /^\d+\s+[A-Z0-9]+/.test(wantedPrefix)) {
+        const pclRes = await fetch(
+          `https://maps.nj.gov/arcgis/rest/services/Framework/Cadastral/MapServer/0/query?geometry=${targetLon},${targetLat}&geometryType=esriGeometryPoint&inSR=4326&distance=140&units=esriSRUnit_Meter&spatialRel=esriSpatialRelIntersects&outFields=ST_ADDRESS,MUN_NAME&returnGeometry=true&outSR=4326&f=json`
+        ).then(r => r.json()).catch(() => ({}));
+
+        for (const f of (pclRes.features || [])) {
+          const stPrefix = normalizeStreetTokens((f.attributes || {}).ST_ADDRESS || "");
+          if (stPrefix && stPrefix === wantedPrefix) {
+            const ring = ((f.geometry && f.geometry.rings) || [])[0];
+            if (ring && ring.length) {
+              targetLon = ring.reduce((s, pt) => s + pt[0], 0) / ring.length;
+              targetLat = ring.reduce((s, pt) => s + pt[1], 0) / ring.length;
+              break;
+            }
+          }
+        }
+      }
+
+      leafletMap.setView([targetLat, targetLon], Math.max(leafletMap.getZoom(), 18));
+      await inspectCoordinate(leafletMap, targetLat, targetLon, q);
+    } finally {
+      if (btnEl) {
+        btnEl.textContent = origLabel;
+        btnEl.disabled = false;
+      }
+    }
+  }
+
+  function bindAddressSearchControls(rootEl) {
+    const inp = rootEl.querySelector("#xray-addr-input");
+    const btn = rootEl.querySelector("#btn-xray-addr-search");
+    if (!inp || !btn) return;
+    btn.addEventListener("click", () => searchAndInspectAddress(inp.value, btn));
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        searchAndInspectAddress(inp.value, btn);
+      }
+    });
+  }
+  bindAddressSearchControls(drawer);
+
   async function fetchImageAsBase64(url, label, tag) {
     try {
       const r = await fetch(url);
@@ -646,7 +776,7 @@
     return hits.slice(0, 16);
   }
 
-  async function inspectCoordinate(leafletMap, lat, lon) {
+  async function inspectCoordinate(leafletMap, lat, lon, preferredAddrQuery = "") {
     drawer.classList.remove("wm-minimized");
     drawer.style.removeProperty("display");
     drawer.classList.add("open");
@@ -678,7 +808,7 @@
     const urlEsri = `https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=${bboxSmall}&bboxSR=4326&imageSR=4326&size=512,512&format=jpg&f=image`;
     const urlParcelsMap = `https://maps.nj.gov/arcgis/rest/services/Basemap/Parcels_NJ_WM/MapServer/export?bbox=${bboxSmall}&bboxSR=4326&imageSR=4326&size=512,512&format=png&transparent=false&f=image`;
     const urlLidarHill = `https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=${bboxMed}&bboxSR=4326&imageSR=4326&size=512,512&renderingRule=${encodeURIComponent(JSON.stringify({ rasterFunction: "Hillshade Multidirectional" }))}&format=png&f=image`;
-    const urlLidarSlope = `https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=${bboxMed}&bboxSR=4326&imageSR=4326&size=512,512&renderingRule=${encodeURIComponent(JSON.stringify({ rasterFunction: "Slope Map" }))}&format=png&f=image`;
+    const urlLidarSlope = `https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=${bboxMed}&bboxSR=4326&imageSR=4326&size=512,512&renderingRule=${encodeURIComponent(JSON.stringify({ rasterFunction: "Shaded Relief" }))}&format=png&f=image`;
     const urlLidarAspect = `https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=${bboxMed}&bboxSR=4326&imageSR=4326&size=512,512&renderingRule=${encodeURIComponent(JSON.stringify({ rasterFunction: "Aspect Map" }))}&format=png&f=image`;
     const urlUsgsTopo = `https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/export?bbox=${bboxTopo}&bboxSR=4326&imageSR=4326&size=512,512&format=png&f=image`;
 
@@ -712,7 +842,7 @@
       b64LidarSlope
     ] = await Promise.all([
       jGet(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lon},${lat}&f=json`),
-      jGet(`https://maps.nj.gov/arcgis/rest/services/Framework/Cadastral/MapServer/0/query?geometry=${lon},${lat}&geometryType=esriGeometryPoint&inSR=4326&distance=85&units=esriSRUnit_Meter&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&f=json`),
+      jGet(`https://maps.nj.gov/arcgis/rest/services/Framework/Cadastral/MapServer/0/query?geometry=${lon},${lat}&geometryType=esriGeometryPoint&inSR=4326&distance=85&units=esriSRUnit_Meter&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=true&outSR=4326&f=json`),
       jGet(`https://maps.nj.gov/arcgis/rest/services/Framework/Cadastral/MapServer/1/query?geometry=${lon},${lat}&geometryType=esriGeometryPoint&inSR=4326&distance=100&units=esriSRUnit_Meter&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&f=json`),
       jGet(`https://mapsdep.nj.gov/arcgis/rest/services/Features/Structures/MapServer/8/query?geometry=${lon},${lat}&geometryType=esriGeometryPoint&inSR=4326&distance=55&units=esriSRUnit_Meter&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&f=json`),
       jGet(`https://mapsdep.nj.gov/arcgis/rest/services/Features/Geology/MapServer/identify?geometry=${lon},${lat}&geometryType=esriGeometryPoint&sr=4326&layers=all:0,1,2,3,6,13,14,17,18,22,23,25,27&tolerance=8&mapExtent=${extDep}&imageDisplay=500,500,96&returnGeometry=false&f=json`),
@@ -741,10 +871,30 @@
       fetchImageAsBase64(urlIr2020, "2020 Near-Infrared (CIR) Penetrating Ortho", "2020 Near-IR"),
       fetchImageAsBase64(urlBw1930, "1930 Historical Black & White Aerial (95-Yr Time Machine)", "1930 B&W"),
       fetchImageAsBase64(urlLidarHill, "USGS 3DEP 1m Bare-Earth Multi-Dir LiDAR Hillshade", "1m LiDAR"),
-      fetchImageAsBase64(urlLidarSlope, "USGS 3DEP 1m Bare-Earth LiDAR Slope Steepness Heatmap", "1m Slope")
+      fetchImageAsBase64(urlLidarSlope, "USGS 3DEP 1m Bare-Earth Shaded Elevation Relief", "1m Relief")
     ]);
 
-    const parcels = (njParcel.features || []).map(f => f.attributes);
+    const wantedPrefix = normalizeStreetTokens(preferredAddrQuery);
+    const rankedParcels = (njParcel.features || []).map((f) => {
+      const attr = { ...(f.attributes || {}) };
+      const rings = (f.geometry && f.geometry.rings) || [];
+      const outer = rings[0] || [];
+      const containsPt = rings.some((rg) => rg.length && pointInRing(lon, lat, rg));
+      const cx = outer.length ? outer.reduce((s, pt) => s + pt[0], 0) / outer.length : lon;
+      const cy = outer.length ? outer.reduce((s, pt) => s + pt[1], 0) / outer.length : lat;
+      const distMi = haversineMi(lat, lon, cy, cx);
+      const exactMatch = !!(wantedPrefix && /^\d+\s+[A-Z0-9]+/.test(wantedPrefix) && normalizeStreetTokens(attr.ST_ADDRESS) === wantedPrefix);
+      attr._cy = cy;
+      attr._cx = cx;
+      return { attr, containsPt, exactMatch, distMi };
+    });
+    rankedParcels.sort((a, b) => {
+      if (a.exactMatch !== b.exactMatch) return a.exactMatch ? -1 : 1;
+      if (a.containsPt !== b.containsPt) return a.containsPt ? -1 : 1;
+      return a.distMi - b.distMi;
+    });
+
+    const parcels = rankedParcels.map(x => x.attr);
     const p0 = parcels[0] || {};
     const neighborParcels = parcels.slice(1, 8);
     const openSpace = ((njOpenSpace.features || [])[0] || {}).attributes || {};
@@ -840,7 +990,7 @@
       { label: "Esri World Clarity Satellite", tag: "Esri Sat", displayUrl: urlEsri, rawUrl: urlEsri },
       { label: "Official Cadastral Parcel Lot-Line Blueprint", tag: "Lot Lines", displayUrl: urlParcelsMap, rawUrl: urlParcelsMap },
       b64LidarHill || { label: "USGS 3DEP 1m Bare-Earth Multi-Dir LiDAR", tag: "1m LiDAR", displayUrl: urlLidarHill, rawUrl: urlLidarHill },
-      b64LidarSlope || { label: "USGS 3DEP 1m Bare-Earth LiDAR Slope Map", tag: "1m Slope", displayUrl: urlLidarSlope, rawUrl: urlLidarSlope },
+      b64LidarSlope || { label: "USGS 3DEP 1m Bare-Earth Shaded Elevation Relief", tag: "1m Relief", displayUrl: urlLidarSlope, rawUrl: urlLidarSlope },
       { label: "USGS 3DEP 1m Bare-Earth LiDAR Aspect Map", tag: "1m Aspect", displayUrl: urlLidarAspect, rawUrl: urlLidarAspect },
       { label: "USGS 1:24,000 Topographic Quad Cutout", tag: "USGS Topo", displayUrl: urlUsgsTopo, rawUrl: urlUsgsTopo }
     ];
@@ -988,7 +1138,11 @@
       <div class="xray-card">
         <h4>🏛️ Cadastral Parcel, Deed, Tax &amp; ${neighborParcels.length} Adjoining Lots</h4>
         <div class="xray-kv">
-          <span>Address:</span><span><b>${escapeHtml(streetAddr)}</b></span>
+          <span style="align-self:center;">Address:</span>
+          <span class="xray-addr-row">
+            <input id="xray-addr-input" type="text" class="xray-addr-edit" value="${escapeHtml(streetAddr)}" placeholder="Type address or lat, lon..."/>
+            <button type="button" id="btn-xray-addr-search" class="xray-addr-btn" title="Geocode &amp; Inspect This Address">🔍 Search</button>
+          </span>
           <span>Municipality:</span><span>${escapeHtml(townName)} (${escapeHtml(countyName)})</span>
           <span>Property Class:</span><span><b>${escapeHtml(propClassDesc)}</b> (${bldgCount} mapped footprints &le;55m)</span>
           ${p0.PAMS_PIN ? `<span>Block / Lot:</span><span>Block <b>${escapeHtml(p0.PCLBLOCK)}</b>, Lot <b>${escapeHtml(p0.PCLLOT)}</b> (<code>${escapeHtml(p0.PAMS_PIN)}</code>)</span>` : ""}
@@ -1000,8 +1154,8 @@
         ${neighborParcels.length ? `
           <details style="margin-top:6px; font-size:11px; color:#cbd5e1;">
             <summary style="cursor:pointer; color:#38bdf8; font-weight:700;">View ${neighborParcels.length} Adjacent Neighbor Parcels (&le;85m)</summary>
-            <div style="margin-top:4px; max-height:110px; overflow-y:auto;">
-              ${neighborParcels.map(np => `<div>• <b>${escapeHtml(np.ST_ADDRESS || "Adj Lot")}</b> (Blk ${escapeHtml(np.PCLBLOCK)}/Lot ${escapeHtml(np.PCLLOT)}) — ${np.CALC_ACRE ? Number(np.CALC_ACRE).toFixed(2) + " ac" : ""} ${np.YR_CONSTR ? "| Built " + escapeHtml(np.YR_CONSTR) : ""} ${np.DEED_BOOK ? "| Deed " + escapeHtml(np.DEED_BOOK) + "/" + escapeHtml(np.DEED_PAGE) : ""}</div>`).join("")}
+            <div style="margin-top:4px; max-height:125px; overflow-y:auto;">
+              ${neighborParcels.map(np => `<div style="margin-bottom:3px;">• <button type="button" class="xray-nbr-jump" data-lat="${np._cy}" data-lon="${np._cx}" data-addr="${escapeHtml(np.ST_ADDRESS || "")}" style="background:#0f172a;color:#38bdf8;border:1px solid #334155;border-radius:4px;padding:1px 5px;font-size:10px;cursor:pointer;">🔍</button> <b>${escapeHtml(np.ST_ADDRESS || "Adj Lot")}</b> (Blk ${escapeHtml(np.PCLBLOCK)}/Lot ${escapeHtml(np.PCLLOT)}) — ${np.CALC_ACRE ? Number(np.CALC_ACRE).toFixed(2) + " ac" : ""} ${np.YR_CONSTR ? "| Built " + escapeHtml(np.YR_CONSTR) : ""} ${np.DEED_BOOK ? "| Deed " + escapeHtml(np.DEED_BOOK) + "/" + escapeHtml(np.DEED_PAGE) : ""}</div>`).join("")}
             </div>
           </details>
         ` : ""}
@@ -1061,6 +1215,19 @@
         </div>
       </div>
     `;
+
+    // Bind editable Address field + Search button & neighbor 1-tap jump buttons
+    bindAddressSearchControls(body);
+    body.querySelectorAll(".xray-nbr-jump").forEach((nb) => {
+      nb.addEventListener("click", () => {
+        const nLat = parseFloat(nb.dataset.lat);
+        const nLon = parseFloat(nb.dataset.lon);
+        if (!isNaN(nLat) && !isNaN(nLon)) {
+          leafletMap.setView([nLat, nLon], Math.max(leafletMap.getZoom(), 18));
+          inspectCoordinate(leafletMap, nLat, nLon, nb.dataset.addr || "");
+        }
+      });
+    });
 
     // Bind gallery lightbox clicks
     body.querySelectorAll("#xray-gallery-grid figure").forEach((fig) => {
