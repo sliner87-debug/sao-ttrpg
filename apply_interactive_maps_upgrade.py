@@ -2032,6 +2032,31 @@ def sync_extra_scan_layers():
         with open(map_file, "w", encoding="utf-8") as f:
             f.write(content)
 
+    # Ensure window.map, ai_xray_inspector.js, and window_manager.js are wired into all 4 root maps
+    for map_file in [
+        "SAO_100Mile_Merged_Master_Interactive_GIS_Map.html",
+        "SAO_100Mile_New_Locations_Interactive_GIS_Map.html",
+        "index.html",
+        "sector1_25mile_interactive_map.html",
+    ]:
+        if not os.path.exists(map_file):
+            continue
+        with open(map_file, "r", encoding="utf-8") as f:
+            c = f.read()
+        changed = False
+        if "window.map = map;" not in c and "const map = L.map(" in c:
+            c = c.replace("const map = L.map(", "const map = window.map = L.map(", 1)
+            changed = True
+        if "mobile_maps/ai_xray_inspector.js" not in c:
+            c = c.replace("</body>", '  <script type="module" src="mobile_maps/ai_xray_inspector.js"></script>\n</body>')
+            changed = True
+        if "mobile_maps/window_manager.js" not in c:
+            c = c.replace("</body>", '  <script src="mobile_maps/window_manager.js"></script>\n</body>')
+            changed = True
+        if changed:
+            with open(map_file, "w", encoding="utf-8") as f:
+                f.write(c)
+
 
 if __name__ == "__main__":
     upgrade_dossier_markdown()
