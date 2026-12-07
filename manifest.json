@@ -1,0 +1,35 @@
+{
+  "name": "SAO Multi-Sensor GIS & AI Property X-Ray",
+  "short_name": "GIS X-Ray",
+  "description": "Offline-capable 15-Mile & 100-Mile Multi-Sensor LiDAR, Geophysical, Cadastral & AI OSINT Property X-Ray",
+  "start_url": "./mobile_maps/washington_15mi_merged_map.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "./mobile_maps/pwa_icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Washington NJ 15-Mi Multi-Scan",
+      "short_name": "Washington 15Mi",
+      "url": "./mobile_maps/washington_15mi_merged_map.html"
+    },
+    {
+      "name": "Pittstown NJ 15-Mi Multi-Scan",
+      "short_name": "Pittstown 15Mi",
+      "url": "./mobile_maps/pittstown_15mi_merged_map.html"
+    },
+    {
+      "name": "100-Mile Master GIS Map",
+      "short_name": "100-Mi Master",
+      "url": "./SAO_100Mile_Merged_Master_Interactive_GIS_Map.html"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+const CACHE_NAME = "sao-gis-xray-pwa-v2.3";
+const PRECACHE_URLS = [
+  "./manifest.json",
+  "./mobile_maps/pwa_icon.svg",
+  "./mobile_maps/window_manager.js",
+  "./mobile_maps/ai_xray_inspector.js",
+  "./mobile_maps/sao_all_292_sites_1m_bedrock_telemetry.json",
+  "./mobile_maps/washington_15mi_merged_map.html",
+  "./mobile_maps/pittstown_15mi_merged_map.html"
+];
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS).catch(() => {}))
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+
+  // Cache same-origin HTML, JS, JSON, and 15-mile scan PNGs + Leaflet CDN assets (Network-first with offline cache fallback)
+  const isSameOrigin = url.origin === self.location.origin;
+  const isLeafletCdn = /unpkg\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/i.test(url.hostname);
+  if (!isSameOrigin && !isLeafletCdn) return;
+
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.status === 200) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
+  );
+});

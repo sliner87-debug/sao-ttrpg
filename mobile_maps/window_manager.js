@@ -215,11 +215,41 @@
   `;
   document.head.appendChild(style);
 
-  // Create Bottom Taskbar
+  // Create Bottom Taskbar (with 1-Tap Cross-Map Switcher + Offline PWA Registration)
+  const inSubdir = /\/(mobile_maps|pittstown_15mi_scans|washington_15mi_scans)\//i.test(location.pathname.replace(/\\/g, "/"));
+  const rootPfx = inSubdir ? "../" : "./";
+  const mobPfx = inSubdir ? "./" : "mobile_maps/";
+
+  // Inject PWA Manifest & Register Offline Service Worker automatically across all maps
+  if (!document.querySelector('link[rel="manifest"]')) {
+    const mf = document.createElement("link");
+    mf.rel = "manifest";
+    mf.href = `${rootPfx}manifest.json`;
+    document.head.appendChild(mf);
+  }
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register(`${rootPfx}sw.js`).catch(() => {});
+  }
+
+  const mapCatalog = [
+    ["washington_15mi_merged_map.html", "📍 Washington 15-Mi", `${mobPfx}washington_15mi_merged_map.html`],
+    ["pittstown_15mi_merged_map.html", "📍 Pittstown 15-Mi", `${mobPfx}pittstown_15mi_merged_map.html`],
+    ["SAO_100Mile_Merged_Master_Interactive_GIS_Map.html", "🌐 100-Mi Master (292)", `${rootPfx}SAO_100Mile_Merged_Master_Interactive_GIS_Map.html`],
+    ["SAO_100Mile_New_Locations_Interactive_GIS_Map.html", "🆕 100-Mi New (168)", `${rootPfx}SAO_100Mile_New_Locations_Interactive_GIS_Map.html`],
+    ["index.html", "🧭 25-Mi Sector 1", `${rootPfx}index.html`],
+    ["SAO_Interactive_Vision_Survey_GIS_Map.html", "👁️ Vision Survey GIS", `${rootPfx}SAO_Interactive_Vision_Survey_GIS_Map.html`],
+    ["SAO_Location_Report_Viewer.html", "📋 Report Viewer", `${rootPfx}SAO_Location_Report_Viewer.html`],
+    ["SAO_Storefront_Preview_GIS_Map.html", "🏪 Storefront GIS", `${rootPfx}SAO_Storefront_Preview_GIS_Map.html`]
+  ];
+  const curFile = (location.pathname.split("/").pop() || "index.html").toLowerCase();
+
   const taskbar = document.createElement("div");
   taskbar.id = "gis-window-taskbar";
   taskbar.innerHTML = `
     <button id="tb-toggle-pill" class="tb-util" title="Collapse / Expand Taskbar">🧰 Menus ▾</button>
+    <select id="tb-map-switcher" class="tb-util" title="1-Tap Switch Between All Live GIS Maps" style="max-width:150px;">
+      ${mapCatalog.map(([fn, lbl, href]) => `<option value="${href}" ${curFile === fn.toLowerCase() ? "selected" : ""}>${lbl}</option>`).join("")}
+    </select>
     <div class="tb-items-wrap" id="tb-items"></div>
     <div class="tb-items-wrap" style="border-left:1px solid #334155; padding-left:5px;">
       <button id="tb-min-all" class="tb-util" title="Minimize all menus for 100% full-screen map">⬇ Min All</button>
@@ -227,6 +257,10 @@
     </div>
   `;
   document.body.appendChild(taskbar);
+
+  document.getElementById("tb-map-switcher").addEventListener("change", (e) => {
+    if (e.target.value) location.href = e.target.value;
+  });
 
   // Make the Taskbar itself draggable via its `🧰 Menus` handle if user wants to move it!
   makeElementDraggable(taskbar, document.getElementById("tb-toggle-pill"), true);
@@ -681,6 +715,16 @@
     const hudPanel = document.getElementById("hud-panel");
     if (hudPanel && !managedWindows.has("hud-panel")) {
       registerWindow("hud-panel", hudPanel, "🗺️ Basemaps & Layers");
+    }
+
+    // 5. Vision Survey, Storefront & Report Viewers (`#topAppHeader`, `#leftSidebar`)
+    const topAppHdr = document.getElementById("topAppHeader");
+    if (topAppHdr && !managedWindows.has("topAppHeader")) {
+      registerWindow("topAppHeader", topAppHdr, "🧭 Master Toolbar");
+    }
+    const visionSb = document.getElementById("leftSidebar");
+    if (visionSb && !managedWindows.has("leftSidebar")) {
+      registerWindow("leftSidebar", visionSb, "📍 Sites & Plates");
     }
   }
 

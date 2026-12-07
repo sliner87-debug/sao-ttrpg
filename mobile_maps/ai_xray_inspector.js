@@ -433,6 +433,7 @@
         </div>
         <div style="font-size:11px; color:#94a3b8; margin-top:6px;">Type any street address (or <code>lat, lon</code>) and tap <b>🔍 Search</b>, or turn on <b>🔍 X-Ray v2.0</b> and tap any house or woods coordinate on the map.</div>
       </div>
+      <div class="xray-card" id="xray-saved-startup-wrap"></div>
     </div>
   `;
   document.body.appendChild(drawer);
@@ -462,6 +463,197 @@
   let lastContext = null;
   let galleryItems = [];
   let lbIndex = 0;
+  let savedPinLayerGroup = null;
+  let cached292Sites = null;
+
+  async function load292SitesTelemetry() {
+    if (cached292Sites) return cached292Sites;
+    const inSub = /\/(mobile_maps|pittstown_15mi_scans|washington_15mi_scans)\//i.test(location.pathname.replace(/\\/g, "/"));
+    const jsonUrl = `${inSub ? "./" : "mobile_maps/"}sao_all_292_sites_1m_bedrock_telemetry.json`;
+    try {
+      const r = await fetch(jsonUrl);
+      if (r.ok) cached292Sites = await r.json();
+    } catch (_) {}
+    return cached292Sites || [];
+  }
+
+  function getSavedInvestigations() {
+    try {
+      return JSON.parse(localStorage.getItem("xray_saved_investigations_v1") || "[]");
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveInvestigationsList(arr) {
+    localStorage.setItem("xray_saved_investigations_v1", JSON.stringify(arr));
+  }
+
+  function renderSavedMapPins(leafletMap) {
+    if (!leafletMap || !window.L) return;
+    if (!savedPinLayerGroup) savedPinLayerGroup = window.L.layerGroup().addTo(leafletMap);
+    savedPinLayerGroup.clearLayers();
+    const saved = getSavedInvestigations();
+    saved.forEach((item) => {
+      const mk = window.L.circleMarker([item.lat, item.lon], {
+        radius: 8, color: "#facc15", weight: 2.5, fillColor: "#10b981", fillOpacity: 0.92
+      });
+      mk.bindPopup(
+        `<div style="font-family:system-ui,sans-serif;font-size:12px;max-width:240px;">` +
+        `<b style="color:#0284c7;">📌 ${escapeHtml(item.streetAddr)}</b><br/>` +
+        `<span style="color:#475569;">${escapeHtml(item.savedAt || "")}</span><br/>` +
+        `${item.names ? `<b>Names:</b> ${escapeHtml(item.names)}<br/>` : ""}` +
+        `${item.note ? `<b>Note:</b> ${escapeHtml(item.note)}<br/>` : ""}` +
+        `<small>Elev: ${escapeHtml(item.elevFt || "?")} ft | ${escapeHtml((item.soilStr || "").slice(0, 60))}</small>` +
+        `</div>`
+      );
+      mk.addTo(savedPinLayerGroup);
+    });
+  }
+
+  function buildSavedInvestigationsCardHtml() {
+    const saved = getSavedInvestigations();
+    if (!saved.length) {
+      return `<div style="font-size:11px; color:#94a3b8;">📌 <b>0 Saved Investigations</b> — Inspect any property and tap <b>📌 Pin &amp; Save</b> to keep persistent map markers &amp; field notes across sessions.</div>`;
+    }
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+        <span style="font-size:11.3px; font-weight:800; color:#34d399;">📌 Saved Investigations (${saved.length})</span>
+        <button type="button" id="btn-export-all-pins" class="xray-btn-sec" style="padding:2px 7px; font-size:10px;">🗺️ All Pins (.GeoJSON)</button>
+      </div>
+      <div style="max-height:130px; overflow-y:auto; font-size:11px;">
+        ${saved.map((it, i) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; padding:3px 0; border-bottom:1px solid rgba(51,65,85,0.5);">
+            <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+              <button type="button" class="xray-saved-jump" data-idx="${i}" style="background:#064e3b;color:#6ee7b7;border:1px solid #10b981;border-radius:4px;padding:1px 6px;font-size:10px;cursor:pointer;font-weight:700;">Go</button>
+              <b>${escapeHtml(it.streetAddr)}</b> ${it.note ? `<span style="color:#fbbf24;">(${escapeHtml(it.note)})</span>` : ""}
+            </div>
+            <button type="button" class="xray-saved-del" data-idx="${i}" style="background:none;border:none;color:#f43f5e;cursor:pointer;font-weight:800;">✕</button>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  function bindSavedListEvents(containerEl) {
+    if (!containerEl) return;
+    containerEl.innerHTML = buildSavedInvestigationsCardHtml();
+    const m = findLeafletMap();
+    containerEl.querySelectorAll(".xray-saved-jump").forEach((b) => {
+      b.addEventListener("click", () => {
+        const it = getSavedInvestigations()[Number(b.dataset.idx || 0)];
+        if (it && m) {
+          m.setView([it.lat, it.lon], Math.max(m.getZoom(), 18));
+          inspectCoordinate(m, it.lat, it.lon, it.streetAddr);
+        }
+      });
+    });
+    containerEl.querySelectorAll(".xray-saved-del").forEach((b) => {
+      b.addEventListener("click", () => {
+        const list = getSavedInvestigations();
+        list.splice(Number(b.dataset.idx || 0), 1);
+        saveInvestigationsList(list);
+        if (m) renderSavedMapPins(m);
+        bindSavedListEvents(containerEl);
+      });
+    });
+    const expAll = containerEl.querySelector("#btn-export-all-pins");
+    if (expAll) {
+      expAll.addEventListener("click", () => {
+        const saved = getSavedInvestigations();
+        const fc = {
+          type: "FeatureCollection",
+          features: saved.map((it) => ({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [it.lon, it.lat] },
+            properties: it
+          }))
+        };
+        triggerFileDownload("XRay_Saved_Investigations.geojson", JSON.stringify(fc, null, 2), "application/geo+json");
+      });
+    }
+  }
+
+  function triggerFileDownload(filename, contentStr, mimeType) {
+    const blob = new Blob([contentStr], { type: mimeType });
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = u;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 400);
+  }
+
+  function buildMarkdownDossier(ctx) {
+    const aiText = (document.getElementById("xray-ai-status") && document.getElementById("xray-ai-status").textContent) || "";
+    const namesText = (document.getElementById("xray-names-input") && document.getElementById("xray-names-input").value) || (ctx.discoveredNames || []).map(d => d.name).join("; ");
+    const p = ctx.parcel || {};
+    return (
+      `# Property & Subsurface Multi-Sensor X-Ray Dossier\n\n` +
+      `- **Address:** ${ctx.streetAddr}\n` +
+      `- **Coordinates (WGS84):** ${ctx.lat.toFixed(6)}, ${ctx.lon.toFixed(6)}\n` +
+      `- **Municipality / County:** ${ctx.townName} (${ctx.countyName})\n` +
+      `- **Property Class:** ${ctx.propClassDesc} (${ctx.bldgCount} mapped building footprints <=55m)\n` +
+      `- **Tax Block / Lot / PIN:** Block ${p.PCLBLOCK || "N/A"}, Lot ${p.PCLLOT || "N/A"} (${p.PAMS_PIN || "N/A"})\n` +
+      `- **Year Built / Bldg / Acreage:** ${p.YR_CONSTR || "N/A"} | ${p.BLDG_DESC || "N/A"} | ${p.CALC_ACRE ? Number(p.CALC_ACRE).toFixed(3) + " acres" : "N/A"}\n` +
+      `- **Deed Book / Page & Valuation:** Book ${p.DEED_BOOK || "N/A"}, Page ${p.DEED_PAGE || "N/A"} | Sale: $${Number(p.SALE_PRICE || 0).toLocaleString()} | Assessed: $${Number(p.NET_VALUE || 0).toLocaleString()}\n` +
+      `- **Associated Names:** ${namesText || "None listed in open tables"}\n` +
+      (ctx.njParcelsDirectUrl ? `- **Official Tax Owner Card:** ${ctx.njParcelsDirectUrl}\n` : "") +
+      `\n## Subsurface, Geology, Flood & Environmental Telemetry\n` +
+      `- **3DEP 1m Elevation:** ${ctx.elevFt} ft ASL (${ctx.slackMargin})\n` +
+      `- **USDA SSURGO Soil & Bedrock:** ${ctx.soilStr}\n` +
+      `- **FEMA Flood Zone:** ${ctx.femaStr}\n` +
+      `- **USFWS Wetlands (250m):** ${(ctx.wetlandHits || []).join("; ") || "None"}\n` +
+      `- **NJDEP Geology Stack:** ${(ctx.geoHits || []).join(" | ") || "N/A"}\n` +
+      `- **NJEMS / Contamination / EPA:** ${(ctx.envHits || []).join(" | ") || "0 parcel hits"} | EPA: ${(ctx.epaHits || []).join("; ") || "0"}\n` +
+      `- **Historic Register (NRHP):** ${(ctx.nrhpHits || []).join("; ") || "None within 4km"}\n\n` +
+      `## AI Multimodal Vision & Web OSINT Synthesis\n\n${aiText}\n`
+    );
+  }
+
+  function openPrintablePdfDossier(ctx) {
+    const aiText = (document.getElementById("xray-ai-status") && document.getElementById("xray-ai-status").textContent) || "";
+    const namesText = (document.getElementById("xray-names-input") && document.getElementById("xray-names-input").value) || (ctx.discoveredNames || []).map(d => d.name).join("; ");
+    const p = ctx.parcel || {};
+    const imgsHtml = galleryItems.slice(0, 12).map((im) =>
+      `<div style="border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;text-align:center;">` +
+      `<img src="${escapeHtml(im.displayUrl)}" style="width:100%;aspect-ratio:1/1;object-fit:cover;display:block;"/>` +
+      `<div style="font-size:10px;padding:3px;font-weight:700;">${escapeHtml(im.label)}</div></div>`
+    ).join("");
+    const w = window.open("", "_blank");
+    if (!w) {
+      alert("Pop-up blocked by browser — tap Export .MD instead or allow pop-ups to print/save PDF.");
+      return;
+    }
+    w.document.write(
+      `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>X-Ray Dossier - ${escapeHtml(ctx.streetAddr)}</title>` +
+      `<style>body{font-family:system-ui,sans-serif;color:#0f172a;max-width:920px;margin:18px auto;padding:0 14px;line-height:1.45;}h1{font-size:19px;margin-bottom:4px;color:#0369a1;}h2{font-size:14px;border-bottom:2px solid #0284c7;padding-bottom:3px;margin-top:16px;color:#0369a1;}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;}.kv{display:grid;grid-template-columns:165px 1fr;gap:4px 10px;font-size:12.5px;}.kv b{color:#0f172a;}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:10px;font-size:12px;font-family:system-ui,sans-serif;}@media print{.noprint{display:none;}}</style></head><body>` +
+      `<div class="noprint" style="display:flex;justify-content:space-between;align-items:center;background:#e0f2fe;padding:8px 12px;border-radius:8px;margin-bottom:12px;"><b>📄 Print or Save as PDF from Browser Menu</b><button onclick="window.print()" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:6px 14px;font-weight:700;cursor:pointer;">🖨️ Print / Save PDF</button></div>` +
+      `<h1>🛰️ Property &amp; Subsurface Multi-Sensor X-Ray Dossier</h1>` +
+      `<div style="font-size:12px;color:#475569;">Generated ${new Date().toLocaleString()} | WGS84: ${ctx.lat.toFixed(6)}° N, ${ctx.lon.toFixed(6)}° W</div>` +
+      `<h2>1. Cadastral Parcel, Deed &amp; Associated Names</h2>` +
+      `<div class="kv">` +
+      `<span><b>Address:</b></span><span>${escapeHtml(ctx.streetAddr)} (${escapeHtml(ctx.townName)}, ${escapeHtml(ctx.countyName)})</span>` +
+      `<span><b>Associated Names:</b></span><span>${escapeHtml(namesText || "See web portals")}</span>` +
+      `<span><b>Tax Block / Lot / PIN:</b></span><span>Block ${escapeHtml(p.PCLBLOCK || "N/A")}, Lot ${escapeHtml(p.PCLLOT || "N/A")} (${escapeHtml(p.PAMS_PIN || "N/A")})</span>` +
+      `<span><b>Class / Year / Acres:</b></span><span>${escapeHtml(ctx.propClassDesc)} | Built ${escapeHtml(p.YR_CONSTR || "N/A")} | ${p.CALC_ACRE ? Number(p.CALC_ACRE).toFixed(3) + " ac" : "N/A"}</span>` +
+      `<span><b>Deed &amp; Valuation:</b></span><span>Book ${escapeHtml(p.DEED_BOOK || "N/A")}, Pg ${escapeHtml(p.DEED_PAGE || "N/A")} | Sale: $${Number(p.SALE_PRICE || 0).toLocaleString()} | Assessed: $${Number(p.NET_VALUE || 0).toLocaleString()}</span>` +
+      `</div>` +
+      `<h2>2. Multi-Decade (1930–2020), Near-Infrared &amp; 1m Bare-Earth LiDAR Plates</h2><div class="grid">${imgsHtml}</div>` +
+      `<h2>3. 20-Database Subsurface, Geology, Flood &amp; Environmental Stack</h2>` +
+      `<div class="kv">` +
+      `<span><b>3DEP 1m Elevation:</b></span><span>${escapeHtml(ctx.elevFt)} ft ASL (${escapeHtml(ctx.slackMargin)})</span>` +
+      `<span><b>SSURGO Soil &amp; Bedrock:</b></span><span>${escapeHtml(ctx.soilStr)}</span>` +
+      `<span><b>FEMA Flood &amp; Wetlands:</b></span><span>${escapeHtml(ctx.femaStr)} | Wetlands: ${escapeHtml((ctx.wetlandHits || []).join("; ") || "None")}</span>` +
+      `<span><b>NJDEP Geology:</b></span><span>${escapeHtml((ctx.geoHits || []).join(" | ") || "N/A")}</span>` +
+      `<span><b>Contamination / EPA:</b></span><span>${escapeHtml((ctx.envHits || []).join(" | ") || "0 parcel flags")} | EPA: ${escapeHtml((ctx.epaHits || []).join("; ") || "0")}</span>` +
+      `</div>` +
+      `<h2>4. AI Multimodal Vision &amp; OSINT Synthesis</h2><pre>${escapeHtml(aiText)}</pre>` +
+      `</body></html>`
+    );
+    w.document.close();
+  }
 
   function openLightbox(idx) {
     if (!galleryItems.length) return;
@@ -712,6 +904,7 @@
     });
   }
   bindAddressSearchControls(drawer);
+  bindSavedListEvents(document.getElementById("xray-saved-startup-wrap"));
 
   async function fetchImageAsBase64(url, label, tag) {
     try {
@@ -995,6 +1188,12 @@
     ];
 
     const [iaRes, oaRes, serperWeb, serperImgs, tavilyRes, mapillaryRes, fecRes, njPppRes, njCertBizRes, arcPoiRes] = await Promise.all(wave2Promises);
+    const all292Sites = await load292SitesTelemetry();
+    const nearestProfiledSites = all292Sites
+      .map((s) => ({ ...s, _d: haversineMi(lat, lon, Number(s.lat), Number(s.lng)) }))
+      .filter((s) => s._d <= 6.0)
+      .sort((a, b) => a._d - b._d)
+      .slice(0, 6);
 
     // Harvest & Deduplicate Associated Person, Owner, Resident, Business & Estate Names at This Exact Address
     const discoveredNamesMap = new Map();
@@ -1202,12 +1401,25 @@
       parcel: p0, neighborParcels, openSpace, elevFt, slackMargin, soilStr,
       femaStr, wetlandHits, geoHits, envHits, luHits, epaHits, nrhpHits,
       nearbyFeatures, wikiHits, wikidataHits, oaWorks, iaDocs, overlayPixels,
-      liveWebSnippets, discoveredNames,
+      liveWebSnippets, discoveredNames, nearestProfiledSites,
       visionImages: [b64Ortho2020, b64Ir2020, b64Bw1930, b64LidarHill, b64LidarSlope].filter(Boolean)
     };
 
-    // Render Rich v2.0 Dossier
+    // Render Rich v2.3 Dossier (with Pin/Save & PDF/MD/GeoJSON Export Bar)
+    const slugSafe = String(streetOnly || "Parcel").replace(/[^A-Za-z0-9]+/g, "_").slice(0, 36);
     body.innerHTML = `
+      <div class="xray-card" style="padding:7px 10px; border-color:rgba(16,185,129,0.5);">
+        <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; justify-content:space-between;">
+          <button type="button" id="btn-pin-save" class="xray-btn-sec" style="border-color:#10b981; background:rgba(6,95,70,0.55); flex:1;">📌 Pin &amp; Save</button>
+          <button type="button" id="btn-exp-pdf" class="xray-btn-sec" style="flex:1;">📄 PDF / Print</button>
+          <button type="button" id="btn-exp-md" class="xray-btn-sec" style="flex:1;">📝 .MD</button>
+          <button type="button" id="btn-exp-geojson" class="xray-btn-sec" style="flex:1;">🗺️ .GeoJSON</button>
+        </div>
+        <details style="margin-top:6px;">
+          <summary style="cursor:pointer; font-size:10.8px; color:#34d399; font-weight:700;">📂 View Saved / Pinned Investigations (<span id="xray-saved-cnt">${getSavedInvestigations().length}</span>)</summary>
+          <div id="xray-saved-drawer-list" style="margin-top:5px;"></div>
+        </details>
+      </div>
       <div class="xray-card">
         <h4><span>🖼️ ${galleryItems.length}-Image Multi-Spectral &amp; Time-Machine Gallery</span><span style="font-size:10px; color:#fbbf24;">Tap to Zoom</span></h4>
         <div class="xray-thumbs" id="xray-gallery-grid">
@@ -1312,11 +1524,74 @@
           ${oaWorks.length ? `<div style="color:#38bdf8; font-weight:700; margin-bottom:3px;">OpenAlex Published Research:</div>` + oaWorks.map(w => `<div style="margin-bottom:3px;">• <a href="${escapeHtml(w.url)}" target="_blank" rel="noopener" style="color:#7dd3fc;">${escapeHtml(w.title)} (${w.year || ""}) ↗</a></div>`).join("") : ""}
           ${iaDocs.length ? `<div style="color:#38bdf8; font-weight:700; margin:5px 0 3px 0;">Internet Archive Records:</div>` + iaDocs.map(d => `<div>• <a href="https://archive.org/details/${encodeURIComponent(d.identifier)}" target="_blank" rel="noopener" style="color:#7dd3fc;">${escapeHtml(d.title)} (${d.year || ""}) ↗</a></div>`).join("") : ""}
           ${(wikiHits.length || wikidataHits.length) ? `<div style="color:#38bdf8; font-weight:700; margin:5px 0 3px 0;">Wikipedia / Wikidata Geo-Entities:</div><div>${escapeHtml([...new Set([...wikiHits.map(w => w.title), ...wikidataHits])].join(", "))}</div>` : ""}
+          ${nearestProfiledSites.length ? `<div style="color:#34d399; font-weight:700; margin:5px 0 3px 0;">292-Site 1m Bare-Earth &amp; Bedrock Master Index (&le;6 mi):</div>` + nearestProfiledSites.map(s => `<div style="margin-bottom:3px;">• <b>${s._d.toFixed(2)} mi — ${escapeHtml(s.name)}:</b> ${escapeHtml(String(s.elev_1m_bare_earth_ft))} ft ASL | Bedrock: ${escapeHtml(String(s.bedrock_depth_ft))} ft (${escapeHtml(s.ssurgo_unit || "N/A")}) | ${escapeHtml((s.njdep_geology_stack || "").slice(0, 70))}</div>`).join("") : ""}
           <div style="color:#38bdf8; font-weight:700; margin:5px 0 3px 0;">Embedded Map Sensors &amp; Boreholes (&le;3 mi: ${nearbyFeatures.length}):</div>
           ${nearbyFeatures.length ? nearbyFeatures.map(h => `<div style="margin-bottom:3px;">• <b>${h.distMi} mi:</b> ${escapeHtml(h.summary)}</div>`).join("") : "No cataloged markers within 3 miles."}
         </div>
       </div>
     `;
+
+    // Bind Pin/Save & Export Buttons (Step 2)
+    bindSavedListEvents(document.getElementById("xray-saved-drawer-list"));
+    document.getElementById("btn-pin-save").addEventListener("click", () => {
+      const note = prompt("📌 Save Property Investigation to Map Pins:\nOptional field note / tag for this property:", "") || "";
+      const namesVal = (document.getElementById("xray-names-input") && document.getElementById("xray-names-input").value) || "";
+      const aiVal = (document.getElementById("xray-ai-status") && document.getElementById("xray-ai-status").textContent) || "";
+      const list = getSavedInvestigations().filter((x) => !(Math.abs(x.lat - lat) < 0.00008 && Math.abs(x.lon - lon) < 0.00008));
+      list.unshift({
+        lat: Number(lat.toFixed(6)),
+        lon: Number(lon.toFixed(6)),
+        streetAddr,
+        townName,
+        countyName,
+        block: p0.PCLBLOCK || "",
+        lot: p0.PCLLOT || "",
+        pamsPin: p0.PAMS_PIN || "",
+        deed: p0.DEED_BOOK ? `${p0.DEED_BOOK}/${p0.DEED_PAGE}` : "",
+        elevFt,
+        soilStr,
+        names: namesVal,
+        note: note.trim(),
+        aiSummary: aiVal.slice(0, 1200),
+        savedAt: new Date().toLocaleString()
+      });
+      saveInvestigationsList(list);
+      renderSavedMapPins(leafletMap);
+      document.getElementById("xray-saved-cnt").textContent = String(list.length);
+      bindSavedListEvents(document.getElementById("xray-saved-drawer-list"));
+      document.getElementById("btn-pin-save").textContent = "✅ Pinned!";
+    });
+    document.getElementById("btn-exp-pdf").addEventListener("click", () => openPrintablePdfDossier(lastContext));
+    document.getElementById("btn-exp-md").addEventListener("click", () => {
+      triggerFileDownload(`XRay_Dossier_${slugSafe}.md`, buildMarkdownDossier(lastContext), "text/markdown;charset=utf-8");
+    });
+    document.getElementById("btn-exp-geojson").addEventListener("click", () => {
+      const namesVal = (document.getElementById("xray-names-input") && document.getElementById("xray-names-input").value) || "";
+      const aiVal = (document.getElementById("xray-ai-status") && document.getElementById("xray-ai-status").textContent) || "";
+      const feat = {
+        type: "FeatureCollection",
+        features: [{
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [lon, lat] },
+          properties: {
+            address: streetAddr,
+            municipality: townName,
+            county: countyName,
+            associated_names: namesVal,
+            parcel: p0,
+            elevation_ft: elevFt,
+            slack_tide_margin: slackMargin,
+            ssurgo_bedrock: soilStr,
+            fema_flood: femaStr,
+            wetlands: wetlandHits,
+            njdep_geology: geoHits,
+            njems_env: envHits,
+            ai_report: aiVal
+          }
+        }]
+      };
+      triggerFileDownload(`XRay_Parcel_${slugSafe}.geojson`, JSON.stringify(feat, null, 2), "application/geo+json");
+    });
 
     // Bind editable Address field + Associated Names Sweep controls & neighbor 1-tap jump buttons
     bindAddressSearchControls(body);
@@ -1838,6 +2113,7 @@
     const m = findLeafletMap();
     if (m) {
       clearInterval(poll);
+      renderSavedMapPins(m);
       m.on("click", (e) => {
         if (!xrayEnabled) return;
         inspectCoordinate(m, e.latlng.lat, e.latlng.lng);
