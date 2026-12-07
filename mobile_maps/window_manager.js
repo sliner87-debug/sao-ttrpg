@@ -632,6 +632,11 @@
       registerWindow("xray-drawer", xrayDr, "🛰️ AI X-Ray Dossier");
     }
 
+    const xrayKeys = document.getElementById("xray-keys-menu");
+    if (xrayKeys && !managedWindows.has("xray-keys-menu")) {
+      registerWindow("xray-keys-menu", xrayKeys, "🔑 Free API Keys");
+    }
+
     // 3. 100-Mile Master & New_Locations Maps
     const mobHdr = document.getElementById("mobile-header");
     const deskHdr = document.getElementById("desktop-header");
