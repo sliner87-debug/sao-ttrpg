@@ -1,0 +1,29 @@
+name: Deep OSINT Property Harvester (Route A)
+
+on:
+  workflow_dispatch:
+    inputs:
+      address:
+        description: "Target Street Address (e.g. 12 Prosper Way, Washington, NJ 07882)"
+        required: true
+        default: "12 Prosper Way, Washington, NJ 07882"
+      pams_pin:
+        description: "Optional NJ PAMS_PIN (e.g. 2121_68_2)"
+        required: false
+        default: "2121_68_2"
+
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Run Server-Side CORS-Free Deep OSINT Sweep
+        run: python serverless_osint_worker/gh_action_harvester.py "${{ inputs.address }}" "${{ inputs.pams_pin }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deep-osint-property-dossier
+          path: deep_osint_output/

@@ -101,9 +101,19 @@
       serperKey: raw.serperKey || "",
       tavilyKey: raw.tavilyKey || "",
       mapillaryToken: raw.mapillaryToken || "",
-      dataGovKey: raw.dataGovKey || BUILTIN_FREE_KEYS.dataGovDemoKey
+      dataGovKey: raw.dataGovKey || BUILTIN_FREE_KEYS.dataGovDemoKey,
+      workerUrl: raw.workerUrl || ""
     };
   }
+
+  // Dynamically load 3D LiDAR & Subsurface Viewer module (`xray_3d_viewer.js`)
+  (function inject3dViewerModule() {
+    if (window.openXray3dTwin) return;
+    const inSub = /\/(mobile_maps|pittstown_15mi_scans|washington_15mi_scans)\//i.test(location.pathname.replace(/\\/g, "/"));
+    const sc = document.createElement("script");
+    sc.src = `${inSub ? "./" : "mobile_maps/"}xray_3d_viewer.js`;
+    document.head.appendChild(sc);
+  })();
 
   function saveVault(v) {
     localStorage.setItem("xray_v2_key_vault", JSON.stringify(v));
@@ -274,8 +284,11 @@
   const toolbar = document.createElement("div");
   toolbar.id = "xray-toolbar";
   toolbar.innerHTML = `
-    <button id="btn-xray-mode" class="xray-pill" title="Toggle Click-Anywhere v2.0 Multi-Image & 20-Database Property X-Ray">
-      <span>🔍 X-Ray v2.0: OFF</span>
+    <button id="btn-xray-mode" class="xray-pill" title="Toggle Click-Anywhere v3.0 Multi-Image, 3D Twin & 24-DB Property X-Ray">
+      <span>🔍 X-Ray v3.0: OFF</span>
+    </button>
+    <button id="btn-xray-lost1930" class="xray-pill" title="Toggle 24 Verified Pre-1930 Vanished Structures & Overgrown LiDAR Earthworks">
+      <span>🏚️ 1930 Ruins (24)</span>
     </button>
     <button id="btn-xray-key" class="xray-pill" title="Open Free API Keys & Multi-Provider AI/Search Hub">
       <span id="lbl-xray-key">🔑 Free API Keys: Active</span>
@@ -390,12 +403,18 @@
           </div>
           <input id="kv-mapillary-key" type="password" class="xray-input" placeholder="MLY|... (Free Mapillary Client Token)"/>
         </div>
-        <div>
+        <div style="margin-bottom:5px;">
           <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;">
             <span><b>Data.gov / NASA Key</b> (Pre-filled <code>DEMO_KEY</code>)</span>
             <a href="https://api.data.gov/signup/" target="_blank" rel="noopener" style="color:#38bdf8;">Upgrade Free 1k/hr ↗</a>
           </div>
           <input id="kv-datagov-key" type="text" class="xray-input" value="DEMO_KEY"/>
+        </div>
+        <div>
+          <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;">
+            <span><b>Serverless Deep-OSINT Worker URL</b> (Optional Cloud Run / CF Worker)</span>
+          </div>
+          <input id="kv-worker-url" type="text" class="xray-input" placeholder="https://sao-xray-osint.<you>.workers.dev (or blank for built-in)"/>
         </div>
       </div>
 
@@ -685,6 +704,7 @@
     document.getElementById("kv-tavily-key").value = v.tavilyKey;
     document.getElementById("kv-mapillary-key").value = v.mapillaryToken;
     document.getElementById("kv-datagov-key").value = v.dataGovKey || "DEMO_KEY";
+    document.getElementById("kv-worker-url").value = v.workerUrl || "";
   }
 
   function readVaultFromUI() {
@@ -701,7 +721,8 @@
       serperKey: document.getElementById("kv-serper-key").value.trim(),
       tavilyKey: document.getElementById("kv-tavily-key").value.trim(),
       mapillaryToken: document.getElementById("kv-mapillary-key").value.trim(),
-      dataGovKey: document.getElementById("kv-datagov-key").value.trim() || "DEMO_KEY"
+      dataGovKey: document.getElementById("kv-datagov-key").value.trim() || "DEMO_KEY",
+      workerUrl: document.getElementById("kv-worker-url").value.trim()
     };
   }
 
@@ -795,7 +816,45 @@
     xrayEnabled = !xrayEnabled;
     const btn = document.getElementById("btn-xray-mode");
     btn.classList.toggle("active", xrayEnabled);
-    btn.querySelector("span").textContent = xrayEnabled ? "🔍 X-Ray v2.0: ON (Tap Anywhere)" : "🔍 X-Ray v2.0: OFF";
+    btn.querySelector("span").textContent = xrayEnabled ? "🔍 X-Ray v3.0: ON (Tap Anywhere)" : "🔍 X-Ray v3.0: OFF";
+  });
+
+  let lost1930Layer = null;
+  let lost1930Visible = false;
+  document.getElementById("btn-xray-lost1930").addEventListener("click", async () => {
+    const m = findLeafletMap();
+    if (!m || !window.L) return;
+    const btn = document.getElementById("btn-xray-lost1930");
+    lost1930Visible = !lost1930Visible;
+    btn.classList.toggle("active", lost1930Visible);
+    if (!lost1930Visible) {
+      if (lost1930Layer) m.removeLayer(lost1930Layer);
+      return;
+    }
+    if (!lost1930Layer) {
+      const inSub = /\/(mobile_maps|pittstown_15mi_scans|washington_15mi_scans)\//i.test(location.pathname.replace(/\\/g, "/"));
+      const data = await fetch(`${inSub ? "./" : "mobile_maps/"}lost_1930_structures_both_corridors.json`).then(r => r.json()).catch(() => []);
+      lost1930Layer = window.L.layerGroup();
+      data.forEach((d) => {
+        const mk = window.L.circleMarker([d.lat, d.lng], {
+          radius: 8, color: "#facc15", weight: 2.5, fillColor: "#ec4899", fillOpacity: 0.9
+        });
+        mk.bindPopup(
+          `<div style="font-family:system-ui,sans-serif;font-size:12px;max-width:250px;">` +
+          `<b style="color:#db2777;">🏚️ ${escapeHtml(d.id)}</b><br/>` +
+          `<b>Corridor:</b> ${escapeHtml(d.corridor)}<br/>` +
+          `<b>1930 Edge Score:</b> ${d.edge_1930} | <b>1m LiDAR Relief:</b> ${d.lidar_relief_idx}<br/>` +
+          `<b>2020 Modern Footprints (24m):</b> 0 (Overgrown Canopy)<br/>` +
+          `<small style="color:#475569;">Tap marker with X-Ray ON (or search ${d.lat}, ${d.lng}) to compare 1930 B&amp;W vs 2020 &amp; 1m LiDAR!</small>` +
+          `</div>`
+        );
+        mk.on("click", () => {
+          if (xrayEnabled) inspectCoordinate(m, d.lat, d.lng, "");
+        });
+        mk.addTo(lost1930Layer);
+      });
+    }
+    lost1930Layer.addTo(m);
   });
 
   function haversineMi(la1, lo1, la2, lo2) {
@@ -1188,6 +1247,13 @@
     ];
 
     const [iaRes, oaRes, serperWeb, serperImgs, tavilyRes, mapillaryRes, fecRes, njPppRes, njCertBizRes, arcPoiRes] = await Promise.all(wave2Promises);
+
+    // Optional Serverless Deep-OSINT Worker call (when user configures Cloud Run / Cloudflare Worker URL)
+    let workerData = null;
+    if (vault.workerUrl && p0.PAMS_PIN) {
+      const baseW = vault.workerUrl.replace(/\/+$/, "");
+      workerData = await jGetFast(`${baseW}/scrape?pin=${encodeURIComponent(p0.PAMS_PIN)}&zip=${encodeURIComponent(zip5)}&street=${encodeURIComponent(streetOnly)}`, 5000);
+    }
     const all292Sites = await load292SitesTelemetry();
     const nearestProfiledSites = all292Sites
       .map((s) => ({ ...s, _d: haversineMi(lat, lon, Number(s.lat), Number(s.lng)) }))
@@ -1241,6 +1307,14 @@
     for (const r of (njNjems.results || [])) {
       const a = r.attributes || {};
       if (a.PREF_NAME || a.PI_NAME) addDiscoveredName(a.PREF_NAME || a.PI_NAME, "NJDEP Facility Permittee", "NJEMS");
+    }
+    if (workerData) {
+      if (workerData.njparcels && workerData.njparcels.owner) {
+        addDiscoveredName(workerData.njparcels.owner, "MOD-IV Recorded Owner", "Serverless Worker");
+      }
+      for (const np of (workerData.nppes || [])) {
+        addDiscoveredName(np.name, np.credential || np.role || "NPPES Entity", "CMS NPPES");
+      }
     }
     const discoveredNames = Array.from(discoveredNamesMap.values());
 
@@ -1405,15 +1479,16 @@
       visionImages: [b64Ortho2020, b64Ir2020, b64Bw1930, b64LidarHill, b64LidarSlope].filter(Boolean)
     };
 
-    // Render Rich v2.3 Dossier (with Pin/Save & PDF/MD/GeoJSON Export Bar)
+    // Render Rich v3.0 Dossier (with 3D Twin, Pin/Save & PDF/MD/GeoJSON Export Bar)
     const slugSafe = String(streetOnly || "Parcel").replace(/[^A-Za-z0-9]+/g, "_").slice(0, 36);
     body.innerHTML = `
       <div class="xray-card" style="padding:7px 10px; border-color:rgba(16,185,129,0.5);">
         <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; justify-content:space-between;">
-          <button type="button" id="btn-pin-save" class="xray-btn-sec" style="border-color:#10b981; background:rgba(6,95,70,0.55); flex:1;">📌 Pin &amp; Save</button>
-          <button type="button" id="btn-exp-pdf" class="xray-btn-sec" style="flex:1;">📄 PDF / Print</button>
-          <button type="button" id="btn-exp-md" class="xray-btn-sec" style="flex:1;">📝 .MD</button>
-          <button type="button" id="btn-exp-geojson" class="xray-btn-sec" style="flex:1;">🗺️ .GeoJSON</button>
+          <button type="button" id="btn-open-3d" class="xray-btn-sec" style="border-color:#a855f7; background:linear-gradient(135deg,rgba(109,40,217,0.65),rgba(2,132,199,0.55)); flex:1.2;">🧊 3D Twin</button>
+          <button type="button" id="btn-pin-save" class="xray-btn-sec" style="border-color:#10b981; background:rgba(6,95,70,0.55); flex:1;">📌 Pin</button>
+          <button type="button" id="btn-exp-pdf" class="xray-btn-sec" style="flex:1;">📄 PDF</button>
+          <button type="button" id="btn-exp-md" class="xray-btn-sec" style="flex:0.8;">📝 .MD</button>
+          <button type="button" id="btn-exp-geojson" class="xray-btn-sec" style="flex:1;">🗺️ GeoJSON</button>
         </div>
         <details style="margin-top:6px;">
           <summary style="cursor:pointer; font-size:10.8px; color:#34d399; font-weight:700;">📂 View Saved / Pinned Investigations (<span id="xray-saved-cnt">${getSavedInvestigations().length}</span>)</summary>
@@ -1531,7 +1606,14 @@
       </div>
     `;
 
-    // Bind Pin/Save & Export Buttons (Step 2)
+    // Bind 3D Twin, Pin/Save & Export Buttons
+    document.getElementById("btn-open-3d").addEventListener("click", () => {
+      if (typeof window.openXray3dTwin === "function") {
+        window.openXray3dTwin(lastContext);
+      } else {
+        alert("3D LiDAR module is still loading — tap again in 1 second.");
+      }
+    });
     bindSavedListEvents(document.getElementById("xray-saved-drawer-list"));
     document.getElementById("btn-pin-save").addEventListener("click", () => {
       const note = prompt("📌 Save Property Investigation to Map Pins:\nOptional field note / tag for this property:", "") || "";

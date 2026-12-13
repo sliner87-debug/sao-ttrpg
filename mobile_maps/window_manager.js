@@ -239,7 +239,8 @@
     ["index.html", "🧭 25-Mi Sector 1", `${rootPfx}index.html`],
     ["SAO_Interactive_Vision_Survey_GIS_Map.html", "👁️ Vision Survey GIS", `${rootPfx}SAO_Interactive_Vision_Survey_GIS_Map.html`],
     ["SAO_Location_Report_Viewer.html", "📋 Report Viewer", `${rootPfx}SAO_Location_Report_Viewer.html`],
-    ["SAO_Storefront_Preview_GIS_Map.html", "🏪 Storefront GIS", `${rootPfx}SAO_Storefront_Preview_GIS_Map.html`]
+    ["SAO_Storefront_Preview_GIS_Map.html", "🏪 Storefront GIS", `${rootPfx}SAO_Storefront_Preview_GIS_Map.html`],
+    ["Tenth_Slack_Tide_Cardinal_Map.html", "🌊 Tenth Slack Tide (Lore)", `${rootPfx}Tenth_Slack_Tide_Cardinal_Map.html`]
   ];
   const curFile = (location.pathname.split("/").pop() || "index.html").toLowerCase();
 
