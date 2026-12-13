@@ -1064,10 +1064,15 @@
     const bboxTopo = `${(lon - dTopo).toFixed(6)},${(lat - dTopo * 0.76).toFixed(6)},${(lon + dTopo).toFixed(6)},${(lat + dTopo * 0.76).toFixed(6)}`;
     const extDep = `${(lon - 0.012).toFixed(5)},${(lat - 0.012).toFixed(5)},${(lon + 0.012).toFixed(5)},${(lat + 0.012).toFixed(5)}`;
 
-    // 12 Core Multi-Decade, Infrared, LiDAR & Cartographic Sensor URLs
+    // 19 Core Multi-Decade (1888 -> 2025), Infrared, LiDAR, Seismic Vs30 & Cartographic Sensor URLs
+    const urlOrtho2025Top = `https://maps.nj.gov/arcgis/rest/services/Basemap/Ortho_Top/ImageServer/exportImage?bbox=${bboxSmall}&bboxSR=4326&imageSR=4326&size=512,512&format=jpgpng&f=image`;
     const urlOrtho2020 = `https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2020_NJ_WM/MapServer/export?bbox=${bboxSmall}&bboxSR=4326&imageSR=4326&size=512,512&format=png&f=image`;
     const urlIr2020 = `https://img.nj.gov/imagerywms/Infrared2020?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=Infrared2020&STYLES=&SRS=EPSG:4326&BBOX=${bboxSmall}&WIDTH=512&HEIGHT=512&FORMAT=image/png`;
+    const urlNat2017 = `https://img.nj.gov/imagerywms/Natural2017?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=Natural2017&STYLES=&SRS=EPSG:4326&BBOX=${bboxSmall}&WIDTH=512&HEIGHT=512&FORMAT=image/png`;
     const urlBw1930 = `https://img.nj.gov/imagerywms/BlackWhite1930?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=BlackWhite1930&STYLES=&SRS=EPSG:4326&BBOX=${bboxSmall}&WIDTH=512&HEIGHT=512&FORMAT=image/png`;
+    const urlIr1995 = `https://img.nj.gov/imagerywms/Infrared1995?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=Infrared1995&STYLES=&SRS=EPSG:4326&BBOX=${bboxSmall}&WIDTH=512&HEIGHT=512&FORMAT=image/png`;
+    const urlIr2002 = `https://img.nj.gov/imagerywms/Infrared2002?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=Infrared2002&STYLES=&SRS=EPSG:4326&BBOX=${bboxSmall}&WIDTH=512&HEIGHT=512&FORMAT=image/png`;
+    const urlNat2007 = `https://img.nj.gov/imagerywms/Natural2007?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=Natural2007&STYLES=&SRS=EPSG:4326&BBOX=${bboxSmall}&WIDTH=512&HEIGHT=512&FORMAT=image/png`;
     const urlNat2015 = `https://img.nj.gov/imagerywms/Natural2015?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=Natural2015&STYLES=&SRS=EPSG:4326&BBOX=${bboxSmall}&WIDTH=512&HEIGHT=512&FORMAT=image/png`;
     const urlNat2012 = `https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2012_NJ_WM/MapServer/export?bbox=${bboxSmall}&bboxSR=4326&imageSR=4326&size=512,512&format=png&f=image`;
     const urlNaip = `https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox=${bboxSmall}&bboxSR=4326&imageSR=4326&size=512,512&format=png&f=image`;
@@ -1077,6 +1082,8 @@
     const urlLidarSlope = `https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=${bboxMed}&bboxSR=4326&imageSR=4326&size=512,512&renderingRule=${encodeURIComponent(JSON.stringify({ rasterFunction: "Shaded Relief" }))}&format=png&f=image`;
     const urlLidarAspect = `https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=${bboxMed}&bboxSR=4326&imageSR=4326&size=512,512&renderingRule=${encodeURIComponent(JSON.stringify({ rasterFunction: "Aspect Map" }))}&format=png&f=image`;
     const urlUsgsTopo = `https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/export?bbox=${bboxTopo}&bboxSR=4326&imageSR=4326&size=512,512&format=png&f=image`;
+    const urlHtmc1890 = `https://historical1.arcgis.com/arcgis/rest/services/USGS_Historical_Topographic_Maps/ImageServer/exportImage?bbox=${bboxTopo}&bboxSR=4326&imageSR=4326&size=512,512&mosaicRule=${encodeURIComponent(JSON.stringify({ mosaicMethod: "esriMosaicAttribute", where: "Date_On_Map <= 1925", sortField: "Date_On_Map", sortValue: "1880" }))}&format=jpgpng&f=image`;
+    const urlVs30 = `https://earthquake.usgs.gov/arcgis/rest/services/eq/vs30/MapServer/export?bbox=${bboxTopo}&bboxSR=4326&imageSR=4326&size=512,512&format=png&f=image`;
 
     const jGet = (u) => fetch(u).then(r => r.json()).catch(() => ({}));
     const jGetFast = (u, ms = 4200) => Promise.race([
@@ -1261,6 +1268,28 @@
       .sort((a, b) => a._d - b._d)
       .slice(0, 6);
 
+    // Cross-Network Newly Harvested 11-Scan Subterranean Mines/Caverns/Tunnels (#7), Bathymetry (#11), and EarthScope MT (#10)
+    const inSubPath = /\/(mobile_maps|pittstown_15mi_scans|washington_15mi_scans)\//i.test(location.pathname.replace(/\\/g, "/")) ? "./" : "mobile_maps/";
+    const [subMasterData, bathyMasterData, emriMtData] = await Promise.all([
+      window.__s11LoadSubterranean ? window.__s11LoadSubterranean().catch(() => ({})) : jGetFast(`${inSubPath}nj_subterranean_master.json`, 3500),
+      window.__s11LoadBathymetry ? window.__s11LoadBathymetry().catch(() => ({})) : jGetFast(`${inSubPath}nj_bathymetry_submerged.json`, 3500),
+      window.__s11LoadEarthMriMt ? window.__s11LoadEarthMriMt().catch(() => ({})) : jGetFast(`${inSubPath}scan_08_09_10_historic_earthmri_mt.json`, 3500)
+    ]);
+    const nearSubterranean = ((subMasterData && subMasterData.points) || [])
+      .map((p) => ({ ...p, _d: haversineMi(lat, lon, p.lat, p.lon) }))
+      .filter((p) => p._d <= 5.5)
+      .sort((a, b) => a._d - b._d)
+      .slice(0, 8);
+    const nearDrowned = ((bathyMasterData && bathyMasterData.drowned_sites) || [])
+      .map((d) => ({ ...d, _d: haversineMi(lat, lon, d.lat, d.lon) }))
+      .filter((d) => d._d <= 10.0)
+      .sort((a, b) => a._d - b._d)
+      .slice(0, 3);
+    const nearMtStations = (((emriMtData && emriMtData.scan_10_mt_vs30_borehole_logs) || {}).earthscope_mt_stations || [])
+      .map((m) => ({ ...m, _d: haversineMi(lat, lon, m.lat, m.lon) }))
+      .sort((a, b) => a._d - b._d)
+      .slice(0, 2);
+
     // Harvest & Deduplicate Associated Person, Owner, Resident, Business & Estate Names at This Exact Address
     const discoveredNamesMap = new Map();
     function addDiscoveredName(rawName, role, source) {
@@ -1337,20 +1366,27 @@
     const wikiHits = (wikiRes.query && wikiRes.query.geosearch) || [];
     const wikidataHits = ((wikidataRes.results && wikidataRes.results.bindings) || []).map(b => b.itemLabel && b.itemLabel.value).filter(Boolean);
 
-    // Assemble 14–24+ Live Image Gallery
+    // Assemble 21–32+ Live Multi-Decade (1888–2025) & Multi-Physics Image Gallery
     const builtGallery = [
+      { label: "2025 / Latest NJGIN Ortho_Top 6-Inch Aerial (#2)", tag: "2025 6-In", displayUrl: urlOrtho2025Top, rawUrl: urlOrtho2025Top },
       b64Ortho2020 || { label: "2020 NJGIN 15cm Leaf-Off Ortho", tag: "2020 15cm", displayUrl: urlOrtho2020, rawUrl: urlOrtho2020 },
       b64Ir2020 || { label: "2020 Near-Infrared (CIR) False-Color", tag: "2020 Near-IR", displayUrl: urlIr2020, rawUrl: urlIr2020 },
-      b64Bw1930 || { label: "1930 Historical Black & White Aerial", tag: "1930 B&W", displayUrl: urlBw1930, rawUrl: urlBw1930 },
+      { label: "2017 NJGIN Leaf-Off Natural Color (#8)", tag: "2017 RGB", displayUrl: urlNat2017, rawUrl: urlNat2017 },
       { label: "2015 NJGIN Natural Color Aerial", tag: "2015 RGB", displayUrl: urlNat2015, rawUrl: urlNat2015 },
       { label: "2012 NJGIN Natural Color Aerial", tag: "2012 RGB", displayUrl: urlNat2012, rawUrl: urlNat2012 },
+      { label: "2007–08 NJGIN Leaf-Off Natural Color (#8)", tag: "2007 RGB", displayUrl: urlNat2007, rawUrl: urlNat2007 },
+      { label: "2002 NJGIN Leaf-Off Color-Infrared (#8)", tag: "2002 CIR", displayUrl: urlIr2002, rawUrl: urlIr2002 },
+      { label: "1995–97 NJGIN Leaf-Off Color-Infrared (#8)", tag: "1995 CIR", displayUrl: urlIr1995, rawUrl: urlIr1995 },
+      b64Bw1930 || { label: "1930 Historical Black & White Aerial", tag: "1930 B&W", displayUrl: urlBw1930, rawUrl: urlBw1930 },
+      { label: "1888–1905 USGS 19th-Century Historical Topo (#8)", tag: "1890s Topo", displayUrl: urlHtmc1890, rawUrl: urlHtmc1890 },
       { label: "USDA NAIP 0.6m Leaf-On Summer Aerial", tag: "NAIP 0.6m", displayUrl: urlNaip, rawUrl: urlNaip },
       { label: "Esri World Clarity Satellite", tag: "Esri Sat", displayUrl: urlEsri, rawUrl: urlEsri },
       { label: "Official Cadastral Parcel Lot-Line Blueprint", tag: "Lot Lines", displayUrl: urlParcelsMap, rawUrl: urlParcelsMap },
       b64LidarHill || { label: "USGS 3DEP 1m Bare-Earth Multi-Dir LiDAR", tag: "1m LiDAR", displayUrl: urlLidarHill, rawUrl: urlLidarHill },
       b64LidarSlope || { label: "USGS 3DEP 1m Bare-Earth Shaded Elevation Relief", tag: "1m Relief", displayUrl: urlLidarSlope, rawUrl: urlLidarSlope },
       { label: "USGS 3DEP 1m Bare-Earth LiDAR Aspect Map", tag: "1m Aspect", displayUrl: urlLidarAspect, rawUrl: urlLidarAspect },
-      { label: "USGS 1:24,000 Topographic Quad Cutout", tag: "USGS Topo", displayUrl: urlUsgsTopo, rawUrl: urlUsgsTopo }
+      { label: "USGS 1:24,000 Topographic Quad Cutout", tag: "USGS Topo", displayUrl: urlUsgsTopo, rawUrl: urlUsgsTopo },
+      { label: "USGS Vs30 Seismic Shear-Wave Stiffness (#10)", tag: "Vs30 Seismic", displayUrl: urlVs30, rawUrl: urlVs30 }
     ];
 
     // Append Live Web Property Listing Images (Serper / Tavily)
@@ -1476,6 +1512,7 @@
       femaStr, wetlandHits, geoHits, envHits, luHits, epaHits, nrhpHits,
       nearbyFeatures, wikiHits, wikidataHits, oaWorks, iaDocs, overlayPixels,
       liveWebSnippets, discoveredNames, nearestProfiledSites,
+      nearSubterranean, nearDrowned, nearMtStations,
       visionImages: [b64Ortho2020, b64Ir2020, b64Bw1930, b64LidarHill, b64LidarSlope].filter(Boolean)
     };
 
@@ -1600,6 +1637,9 @@
           ${iaDocs.length ? `<div style="color:#38bdf8; font-weight:700; margin:5px 0 3px 0;">Internet Archive Records:</div>` + iaDocs.map(d => `<div>• <a href="https://archive.org/details/${encodeURIComponent(d.identifier)}" target="_blank" rel="noopener" style="color:#7dd3fc;">${escapeHtml(d.title)} (${d.year || ""}) ↗</a></div>`).join("") : ""}
           ${(wikiHits.length || wikidataHits.length) ? `<div style="color:#38bdf8; font-weight:700; margin:5px 0 3px 0;">Wikipedia / Wikidata Geo-Entities:</div><div>${escapeHtml([...new Set([...wikiHits.map(w => w.title), ...wikidataHits])].join(", "))}</div>` : ""}
           ${nearestProfiledSites.length ? `<div style="color:#34d399; font-weight:700; margin:5px 0 3px 0;">292-Site 1m Bare-Earth &amp; Bedrock Master Index (&le;6 mi):</div>` + nearestProfiledSites.map(s => `<div style="margin-bottom:3px;">• <b>${s._d.toFixed(2)} mi — ${escapeHtml(s.name)}:</b> ${escapeHtml(String(s.elev_1m_bare_earth_ft))} ft ASL | Bedrock: ${escapeHtml(String(s.bedrock_depth_ft))} ft (${escapeHtml(s.ssurgo_unit || "N/A")}) | ${escapeHtml((s.njdep_geology_stack || "").slice(0, 70))}</div>`).join("") : ""}
+          ${nearSubterranean.length ? `<div style="color:#f59e0b; font-weight:700; margin:5px 0 3px 0;">⛏️ Subterranean Mines, Caverns, Tunnels &amp; Karst (&le;5.5 mi: ${nearSubterranean.length}):</div>` + nearSubterranean.map(p => `<div style="margin-bottom:3px;">• <b>${p._d.toFixed(2)} mi — [${escapeHtml(p.cat)}] ${escapeHtml(p.name)}:</b> ${escapeHtml(p.sub)}</div>`).join("") : ""}
+          ${nearDrowned.length ? `<div style="color:#06b6d4; font-weight:700; margin:5px 0 3px 0;">🌊 Nearby Bathymetric &amp; Drowned Reservoir Works (#11):</div>` + nearDrowned.map(d => `<div style="margin-bottom:3px;">• <b>${d._d.toFixed(2)} mi — ${escapeHtml(d.name)}</b> (Max Depth: ${escapeHtml(String(d.max_depth_ft))} ft)</div>`).join("") : ""}
+          ${nearMtStations.length ? `<div style="color:#10b981; font-weight:700; margin:5px 0 3px 0;">⚡ Nearest EarthScope Magnetotelluric 3D Crustal Stations (#10):</div>` + nearMtStations.map(m => `<div style="margin-bottom:3px;">• <b>${m._d.toFixed(1)} mi — ${escapeHtml(m.net)}.${escapeHtml(m.station)}</b> (${escapeHtml(m.site_name)}, ${m.elev_m}m ASL)</div>`).join("") : ""}
           <div style="color:#38bdf8; font-weight:700; margin:5px 0 3px 0;">Embedded Map Sensors &amp; Boreholes (&le;3 mi: ${nearbyFeatures.length}):</div>
           ${nearbyFeatures.length ? nearbyFeatures.map(h => `<div style="margin-bottom:3px;">• <b>${h.distMi} mi:</b> ${escapeHtml(h.summary)}</div>`).join("") : "No cataloged markers within 3 miles."}
         </div>
@@ -1729,6 +1769,9 @@
       `- National Register of Historic Places: ${JSON.stringify(ctx.nrhpHits)}\n` +
       `- Sampled Local Geophysical Overlay Pixels: ${JSON.stringify(ctx.overlayPixels)}\n` +
       `- Nearby Subsurface Boreholes, Earthquakes, LiDAR Anomalies & SAO Sites (<=3 mi): ${JSON.stringify(ctx.nearbyFeatures)}\n` +
+      `- Nearby Subterranean Mines, Caverns, Tunnels & Karst (#7, <=5.5 mi): ${JSON.stringify((ctx.nearSubterranean || []).map(p => `${p._d.toFixed(2)}mi [${p.cat}] ${p.name}: ${p.sub}`))}\n` +
+      `- Nearby Bathymetric & Drowned Pre-Reservoir Works (#11): ${JSON.stringify((ctx.nearDrowned || []).map(d => `${d._d.toFixed(2)}mi ${d.name} (${d.max_depth_ft}ft)`))}\n` +
+      `- Nearest EarthScope Magnetotelluric 3D Crustal Stations (#10): ${JSON.stringify((ctx.nearMtStations || []).map(m => `${m._d.toFixed(1)}mi ${m.net}.${m.station} (${m.site_name})`))}\n` +
       `- Academic Literature (OpenAlex) & Archives: Papers=${JSON.stringify(ctx.oaWorks.map(w => w.title))} | Archive=${JSON.stringify(ctx.iaDocs.map(d => d.title))} | Landmarks=${JSON.stringify(ctx.wikiHits.map(w => w.title))}\n` +
       `- Live Federated Web Snippets: ${JSON.stringify(ctx.liveWebSnippets.slice(0, 5))}\n` +
       `- Public Registry Names Found at Exact Address: ${JSON.stringify((ctx.discoveredNames || []).map(d => `${d.name} [${d.role}]`))}\n\n` +
@@ -1760,7 +1803,8 @@
       `• Environmental / Contamination Flags: ${ctx.envHits.join(" | ") || "Clear (0 KCSL/UST flags on parcel)"} | EPA (2.2km): ${ctx.epaHits.join(", ") || "None"}\n\n` +
       `[C] PROXIMITY & ARCHIVAL CROSS-NETWORK\n` +
       `• Historic Register (4km): ${ctx.nrhpHits.join("; ") || "None"} | Landmarks: ${ctx.wikiHits.map(w => w.title).join(", ") || "None"}\n` +
-      `• Nearby Boreholes, Quakes & Anomalies (<=3 mi): ${ctx.nearbyFeatures.slice(0, 5).map(f => `${f.distMi}mi: ${f.summary.slice(0, 80)}`).join(" ; ") || "None"}`
+      `• Nearby Boreholes, Quakes & Anomalies (<=3 mi): ${ctx.nearbyFeatures.slice(0, 5).map(f => `${f.distMi}mi: ${f.summary.slice(0, 80)}`).join(" ; ") || "None"}\n` +
+      `• Nearby Subterranean Mines, Caverns & Tunnels (<=5.5 mi): ${(ctx.nearSubterranean || []).slice(0, 5).map(p => `${p._d.toFixed(2)}mi [${p.cat}] ${p.name}`).join(" ; ") || "None"}`
     );
   }
 

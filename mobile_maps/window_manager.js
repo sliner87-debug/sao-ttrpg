@@ -231,9 +231,17 @@
     navigator.serviceWorker.register(`${rootPfx}sw.js`).catch(() => {});
   }
 
+  // Auto-inject Universal 11-Scan Multi-Sensor Deck (`all_11_scans_overlay_hub.js`) onto every Leaflet map
+  if (!window.__all11ScansHubLoaded) {
+    const s11Script = document.createElement("script");
+    s11Script.src = `${mobPfx}all_11_scans_overlay_hub.js`;
+    document.head.appendChild(s11Script);
+  }
+
   const mapCatalog = [
     ["washington_15mi_merged_map.html", "📍 Washington 15-Mi", `${mobPfx}washington_15mi_merged_map.html`],
     ["pittstown_15mi_merged_map.html", "📍 Pittstown 15-Mi", `${mobPfx}pittstown_15mi_merged_map.html`],
+    ["NW_NJ_Subterranean_Shafts_Mines_Caverns_Map.html", "⛏️ Subterranean Mines & Caves", `${rootPfx}NW_NJ_Subterranean_Shafts_Mines_Caverns_Map.html`],
     ["SAO_100Mile_Merged_Master_Interactive_GIS_Map.html", "🌐 100-Mi Master (292)", `${rootPfx}SAO_100Mile_Merged_Master_Interactive_GIS_Map.html`],
     ["SAO_100Mile_New_Locations_Interactive_GIS_Map.html", "🆕 100-Mi New (168)", `${rootPfx}SAO_100Mile_New_Locations_Interactive_GIS_Map.html`],
     ["index.html", "🧭 25-Mi Sector 1", `${rootPfx}index.html`],
@@ -726,6 +734,16 @@
     const visionSb = document.getElementById("leftSidebar");
     if (visionSb && !managedWindows.has("leftSidebar")) {
       registerWindow("leftSidebar", visionSb, "📍 Sites & Plates");
+    }
+
+    // 6. Universal 11-Scan Multi-Sensor Deck & Standalone Subterranean Atlas HUD
+    const s11Deck = document.getElementById("all-11-scans-deck");
+    if (s11Deck && !managedWindows.has("all-11-scans-deck")) {
+      registerWindow("all-11-scans-deck", s11Deck, "🛰️ 11-Scan Sensor Deck", { startCollapsed: window.innerWidth <= 900 });
+    }
+    const subHud = document.getElementById("sub-hud-panel");
+    if (subHud && !managedWindows.has("sub-hud-panel")) {
+      registerWindow("sub-hud-panel", subHud, "⛏️ Subterranean Atlas");
     }
   }
 

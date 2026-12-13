@@ -1,0 +1,378 @@
+{
+  "scan_03_ecostress_predawn_thermal": {
+    "ecostress_granules_total": 80,
+    "predawn_night_granules_count": 16,
+    "granules": [
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv003_L2T_LSTE_47779_009_18TVK_20261208T132911_01",
+        "time_start": "2026-12-08T13:29:11.657Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47779_009_18TVK_20261208T132911_01/ECOv003_L2T_LSTE_47779_009_18TVK_20261208T132911_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47779_009_18TVK_20261208T132911_01/ECOv003_L2T_LSTE_47779_009_18TVK_20261208T132911_01_view_zenith.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv003_L2T_LSTE_47779_009_18TVL_20261208T132911_01",
+        "time_start": "2026-12-08T13:29:11.657Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47779_009_18TVL_20261208T132911_01/ECOv003_L2T_LSTE_47779_009_18TVL_20261208T132911_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47779_009_18TVL_20261208T132911_01/ECOv003_L2T_LSTE_47779_009_18TVL_20261208T132911_01_view_zenith.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv003_L2T_LSTE_47779_009_18TWL_20261208T132911_01",
+        "time_start": "2026-12-08T13:29:11.657Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47779_009_18TWL_20261208T132911_01/ECOv003_L2T_LSTE_47779_009_18TWL_20261208T132911_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47779_009_18TWL_20261208T132911_01/ECOv003_L2T_LSTE_47779_009_18TWL_20261208T132911_01_view_zenith.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv002_L2T_LSTE_47736_007_18TWK_20261205T204622_0713_01",
+        "time_start": "2026-12-05T20:46:22.274Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47736_007_18TWK_20261205T204622_0713_01/ECOv002_L2T_LSTE_47736_007_18TWK_20261205T204622_0713_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47736_007_18TWK_20261205T204622_0713_01/ECOv002_L2T_LSTE_47736_007_18TWK_20261205T204622_0713_01_water.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv002_L2T_LSTE_47736_007_18TVL_20261205T204622_0713_01",
+        "time_start": "2026-12-05T20:46:22.274Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47736_007_18TVL_20261205T204622_0713_01/ECOv002_L2T_LSTE_47736_007_18TVL_20261205T204622_0713_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47736_007_18TVL_20261205T204622_0713_01/ECOv002_L2T_LSTE_47736_007_18TVL_20261205T204622_0713_01_water.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv002_L2T_LSTE_47736_007_18TWL_20261205T204622_0713_01",
+        "time_start": "2026-12-05T20:46:22.274Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47736_007_18TWL_20261205T204622_0713_01/ECOv002_L2T_LSTE_47736_007_18TWL_20261205T204622_0713_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47736_007_18TWL_20261205T204622_0713_01/ECOv002_L2T_LSTE_47736_007_18TWL_20261205T204622_0713_01_water.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv002_L2T_LSTE_47736_007_18TVK_20261205T204622_0713_01",
+        "time_start": "2026-12-05T20:46:22.274Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47736_007_18TVK_20261205T204622_0713_01/ECOv002_L2T_LSTE_47736_007_18TVK_20261205T204622_0713_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47736_007_18TVK_20261205T204622_0713_01/ECOv002_L2T_LSTE_47736_007_18TVK_20261205T204622_0713_01_water.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv002_L2T_LSTE_47732_008_18TVK_20261205T141647_0713_01",
+        "time_start": "2026-12-05T14:16:47.685Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47732_008_18TVK_20261205T141647_0713_01/ECOv002_L2T_LSTE_47732_008_18TVK_20261205T141647_0713_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47732_008_18TVK_20261205T141647_0713_01/ECOv002_L2T_LSTE_47732_008_18TVK_20261205T141647_0713_01_water.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv002_L2T_LSTE_47732_008_18TVL_20261205T141647_0713_01",
+        "time_start": "2026-12-05T14:16:47.685Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47732_008_18TVL_20261205T141647_0713_01/ECOv002_L2T_LSTE_47732_008_18TVL_20261205T141647_0713_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47732_008_18TVL_20261205T141647_0713_01/ECOv002_L2T_LSTE_47732_008_18TVL_20261205T141647_0713_01_water.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv002_L2T_LSTE_47732_008_18TWL_20261205T141647_0713_01",
+        "time_start": "2026-12-05T14:16:47.685Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47732_008_18TWL_20261205T141647_0713_01/ECOv002_L2T_LSTE_47732_008_18TWL_20261205T141647_0713_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47732_008_18TWL_20261205T141647_0713_01/ECOv002_L2T_LSTE_47732_008_18TWL_20261205T141647_0713_01_water.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv002_L2T_LSTE_47732_008_18TWK_20261205T141647_0713_01",
+        "time_start": "2026-12-05T14:16:47.685Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47732_008_18TWK_20261205T141647_0713_01/ECOv002_L2T_LSTE_47732_008_18TWK_20261205T141647_0713_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47732_008_18TWK_20261205T141647_0713_01/ECOv002_L2T_LSTE_47732_008_18TWK_20261205T141647_0713_01_water.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv003_L2T_LSTE_47690_009_18TVK_20261202T213353_01",
+        "time_start": "2026-12-02T21:33:53.232Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47690_009_18TVK_20261202T213353_01/ECOv003_L2T_LSTE_47690_009_18TVK_20261202T213353_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47690_009_18TVK_20261202T213353_01/ECOv003_L2T_LSTE_47690_009_18TVK_20261202T213353_01_view_zenith.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv003_L2T_LSTE_47690_009_18TVL_20261202T213353_01",
+        "time_start": "2026-12-02T21:33:53.232Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47690_009_18TVL_20261202T213353_01/ECOv003_L2T_LSTE_47690_009_18TVL_20261202T213353_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47690_009_18TVL_20261202T213353_01/ECOv003_L2T_LSTE_47690_009_18TVL_20261202T213353_01_view_zenith.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv003_L2T_LSTE_47690_009_18TWK_20261202T213353_01",
+        "time_start": "2026-12-02T21:33:53.232Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47690_009_18TWK_20261202T213353_01/ECOv003_L2T_LSTE_47690_009_18TWK_20261202T213353_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47690_009_18TWK_20261202T213353_01/ECOv003_L2T_LSTE_47690_009_18TWK_20261202T213353_01_view_zenith.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv003_L2T_LSTE_47690_009_18TWL_20261202T213353_01",
+        "time_start": "2026-12-02T21:33:53.232Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47690_009_18TWL_20261202T213353_01/ECOv003_L2T_LSTE_47690_009_18TWL_20261202T213353_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47690_009_18TWL_20261202T213353_01/ECOv003_L2T_LSTE_47690_009_18TWL_20261202T213353_01_view_zenith.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv002_L2T_LSTE_47690_009_18TVK_20261202T213352_0713_01",
+        "time_start": "2026-12-02T21:33:52.824Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47690_009_18TVK_20261202T213352_0713_01/ECOv002_L2T_LSTE_47690_009_18TVK_20261202T213352_0713_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47690_009_18TVK_20261202T213352_0713_01/ECOv002_L2T_LSTE_47690_009_18TVK_20261202T213352_0713_01_water.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv002_L2T_LSTE_47690_009_18TVL_20261202T213352_0713_01",
+        "time_start": "2026-12-02T21:33:52.824Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47690_009_18TVL_20261202T213352_0713_01/ECOv002_L2T_LSTE_47690_009_18TVL_20261202T213352_0713_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47690_009_18TVL_20261202T213352_0713_01/ECOv002_L2T_LSTE_47690_009_18TVL_20261202T213352_0713_01_water.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv002_L2T_LSTE_47690_009_18TWK_20261202T213352_0713_01",
+        "time_start": "2026-12-02T21:33:52.824Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47690_009_18TWK_20261202T213352_0713_01/ECOv002_L2T_LSTE_47690_009_18TWK_20261202T213352_0713_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47690_009_18TWK_20261202T213352_0713_01/ECOv002_L2T_LSTE_47690_009_18TWK_20261202T213352_0713_01_water.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv002_L2T_LSTE_47690_009_18TWL_20261202T213352_0713_01",
+        "time_start": "2026-12-02T21:33:52.824Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47690_009_18TWL_20261202T213352_0713_01/ECOv002_L2T_LSTE_47690_009_18TWL_20261202T213352_0713_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.002/ECOv002_L2T_LSTE_47690_009_18TWL_20261202T213352_0713_01/ECOv002_L2T_LSTE_47690_009_18TWL_20261202T213352_0713_01_water.tif"
+      },
+      {
+        "collection": "ECO_L2T_LSTE",
+        "title": "ECOv003_L2T_LSTE_47686_008_18TWK_20261202T150421_01",
+        "time_start": "2026-12-02T15:04:21.706Z",
+        "is_night_predawn_est": false,
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47686_008_18TWK_20261202T150421_01/ECOv003_L2T_LSTE_47686_008_18TWK_20261202T150421_01.png",
+        "data_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ECO_L2T_LSTE.003/ECOv003_L2T_LSTE_47686_008_18TWK_20261202T150421_01/ECOv003_L2T_LSTE_47686_008_18TWK_20261202T150421_01_view_zenith.tif"
+      }
+    ],
+    "night_thermal_overlays": {
+      "washington": {
+        "file": "predawn_thermal_washington_15mi.png",
+        "item": "GIBS_MODIS_LST_Night",
+        "bounds": [
+          [
+            40.652,
+            -75.15
+          ],
+          [
+            40.871,
+            -74.794
+          ]
+        ],
+        "bytes": 13000
+      },
+      "pittstown": {
+        "file": "predawn_thermal_pittstown_15mi.png",
+        "item": "GIBS_MODIS_LST_Night",
+        "bounds": [
+          [
+            40.499,
+            -75.136
+          ],
+          [
+            40.717,
+            -74.78
+          ]
+        ],
+        "bytes": 11866
+      }
+    },
+    "gibs_night_wms": "https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi",
+    "gibs_layer": "MODIS_Terra_Land_Surface_Temp_Night"
+  },
+  "scan_04_emit_hyperspectral_mineralogy": {
+    "emit_granules_total": 42,
+    "granules": [
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20261012T175605",
+        "time_start": "2026-10-12T17:56:05.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20261012T175605/EMIT_L2B_MIN_002_20261012T175605.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20261012T175605"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20261008T192818",
+        "time_start": "2026-10-08T19:28:18.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20261008T192818/EMIT_L2B_MIN_002_20261008T192818.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20261008T192818"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20261008T192806",
+        "time_start": "2026-10-08T19:28:06.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20261008T192806/EMIT_L2B_MIN_002_20261008T192806.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20261008T192806"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20261008T192755",
+        "time_start": "2026-10-08T19:27:55.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20261008T192755/EMIT_L2B_MIN_002_20261008T192755.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20261008T192755"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20261008T192743",
+        "time_start": "2026-10-08T19:27:43.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20261008T192743/EMIT_L2B_MIN_002_20261008T192743.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20261008T192743"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20261003T151747",
+        "time_start": "2026-10-03T15:17:47.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20261003T151747/EMIT_L2B_MIN_002_20261003T151747.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20261003T151747"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20261003T151735",
+        "time_start": "2026-10-03T15:17:35.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20261003T151735/EMIT_L2B_MIN_002_20261003T151735.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20261003T151735"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20261003T151724",
+        "time_start": "2026-10-03T15:17:24.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20261003T151724/EMIT_L2B_MIN_002_20261003T151724.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20261003T151724"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20261003T151712",
+        "time_start": "2026-10-03T15:17:12.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20261003T151712/EMIT_L2B_MIN_002_20261003T151712.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20261003T151712"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20260929T164935",
+        "time_start": "2026-09-29T16:49:35.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20260929T164935/EMIT_L2B_MIN_002_20260929T164935.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20260929T164935"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20260929T164924",
+        "time_start": "2026-09-29T16:49:24.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20260929T164924/EMIT_L2B_MIN_002_20260929T164924.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20260929T164924"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20260929T164912",
+        "time_start": "2026-09-29T16:49:12.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20260929T164912/EMIT_L2B_MIN_002_20260929T164912.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20260929T164912"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_002_20260925T182025",
+        "time_start": "2026-09-25T18:20:25.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.002/EMIT_L2B_MIN_002_20260925T182025/EMIT_L2B_MIN_002_20260925T182025.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C4079846859-LPCLOUD/granules/EMIT_L2B_MIN_002_20260925T182025"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_001_20260818T154035_2623010_020",
+        "time_start": "2026-08-18T15:40:35.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.001/EMIT_L2B_MIN_001_20260818T154035_2623010_020/EMIT_L2B_MIN_001_20260818T154035_2623010_020.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C2408034484-LPCLOUD/granules/EMIT_L2B_MIN_001_20260818T154035_2623010_020"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_001_20260818T154023_2623010_019",
+        "time_start": "2026-08-18T15:40:23.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.001/EMIT_L2B_MIN_001_20260818T154023_2623010_019/EMIT_L2B_MIN_001_20260818T154023_2623010_019.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C2408034484-LPCLOUD/granules/EMIT_L2B_MIN_001_20260818T154023_2623010_019"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_001_20260818T154011_2623010_018",
+        "time_start": "2026-08-18T15:40:11.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.001/EMIT_L2B_MIN_001_20260818T154011_2623010_018/EMIT_L2B_MIN_001_20260818T154011_2623010_018.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C2408034484-LPCLOUD/granules/EMIT_L2B_MIN_001_20260818T154011_2623010_018"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_001_20260818T154000_2623010_017",
+        "time_start": "2026-08-18T15:40:00.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.001/EMIT_L2B_MIN_001_20260818T154000_2623010_017/EMIT_L2B_MIN_001_20260818T154000_2623010_017.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C2408034484-LPCLOUD/granules/EMIT_L2B_MIN_001_20260818T154000_2623010_017"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_001_20260814T171506_2622611_037",
+        "time_start": "2026-08-14T17:15:06.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.001/EMIT_L2B_MIN_001_20260814T171506_2622611_037/EMIT_L2B_MIN_001_20260814T171506_2622611_037.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C2408034484-LPCLOUD/granules/EMIT_L2B_MIN_001_20260814T171506_2622611_037"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_001_20260814T171455_2622611_036",
+        "time_start": "2026-08-14T17:14:55.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.001/EMIT_L2B_MIN_001_20260814T171455_2622611_036/EMIT_L2B_MIN_001_20260814T171455_2622611_036.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C2408034484-LPCLOUD/granules/EMIT_L2B_MIN_001_20260814T171455_2622611_036"
+      },
+      {
+        "collection": "EMITL2BMIN",
+        "title": "EMIT_L2B_MIN_001_20260814T171443_2622611_035",
+        "time_start": "2026-08-14T17:14:43.000Z",
+        "browse_url": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/EMITL2BMIN.001/EMIT_L2B_MIN_001_20260814T171443_2622611_035/EMIT_L2B_MIN_001_20260814T171443_2622611_035.png",
+        "data_url": "https://opendap.earthdata.nasa.gov/collections/C2408034484-LPCLOUD/granules/EMIT_L2B_MIN_001_20260814T171443_2622611_035"
+      }
+    ],
+    "mineral_alteration_overlays": {
+      "washington": {
+        "file": "mineralogy_emit_washington_15mi.png",
+        "bounds": [
+          [
+            40.652,
+            -75.15
+          ],
+          [
+            40.871,
+            -74.794
+          ]
+        ],
+        "bytes": 1933695
+      },
+      "pittstown": {
+        "file": "mineralogy_emit_pittstown_15mi.png",
+        "bounds": [
+          [
+            40.499,
+            -75.136
+          ],
+          [
+            40.717,
+            -74.78
+          ]
+        ],
+        "bytes": 1800405
+      }
+    },
+    "band_legend": "Red = Ferric Iron-Oxide (Magnetite/Hematite Tailings); Cyan/Green = SWIR Carbonate/Dolomite/Clay Outcrop; Magenta = Exposed Slag & Bare Rock"
+  }
+}

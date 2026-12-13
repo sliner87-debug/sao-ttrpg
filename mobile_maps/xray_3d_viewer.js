@@ -22,6 +22,7 @@
   let cachedWashQl2 = null;
   let cachedPittQl2 = null;
   let cachedBoreholes = null;
+  let cachedSubterranean = null;
 
   const style = document.createElement("style");
   style.textContent = `
@@ -63,6 +64,7 @@
       <label class="x3d-chip"><input type="checkbox" id="x3d-tog-mesh" checked/> ⛰️ 1m Bare-Earth Mesh</label>
       <label class="x3d-chip"><input type="checkbox" id="x3d-tog-sub" checked/> 🪨 Soil &amp; Bedrock Cutaway</label>
       <label class="x3d-chip"><input type="checkbox" id="x3d-tog-wells" checked/> 💧 3D NWIS Boreholes</label>
+      <label class="x3d-chip"><input type="checkbox" id="x3d-tog-mines" checked/> ⛏️ 3D Mines/Caves/Tunnels</label>
       <label style="display:inline-flex;align-items:center;gap:4px;color:#cbd5e1;">Vert Exag:
         <input type="range" id="x3d-vex" min="1" max="5" step="0.5" value="2.0" style="width:75px;"/>
       </label>
@@ -87,7 +89,7 @@
   }
 
   document.getElementById("x3d-close").addEventListener("click", () => modal.classList.remove("open"));
-  ["x3d-tog-ql2", "x3d-tog-mesh", "x3d-tog-sub", "x3d-tog-wells", "x3d-vex"].forEach((id) => {
+  ["x3d-tog-ql2", "x3d-tog-mesh", "x3d-tog-sub", "x3d-tog-wells", "x3d-tog-mines", "x3d-vex"].forEach((id) => {
     document.getElementById(id).addEventListener("input", requestDraw);
   });
   window.addEventListener("resize", () => { if (modal.classList.contains("open")) requestDraw(); });
@@ -168,6 +170,7 @@
     const showMesh = document.getElementById("x3d-tog-mesh").checked;
     const showSub = document.getElementById("x3d-tog-sub").checked;
     const showWells = document.getElementById("x3d-tog-wells").checked;
+    const showMines = document.getElementById("x3d-tog-mines").checked;
 
     // 1. Subsurface Stratigraphy Block (-320 ft bedrock base, water table, SSURGO soil horizon)
     if (showSub) {
@@ -229,6 +232,32 @@
         g.fillStyle = "#7dd3fc";
         g.font = "10px system-ui, sans-serif";
         g.fillText(`${Math.round(wItem.depthFt)}ft ${wItem.aquifer || ""}`.trim(), botP[0] + 5, botP[1] + 3);
+      });
+    }
+
+    // 2b. Real Nearby Subterranean Mines, Limestone Caverns, Tunnels & Karst Shafts (#7)
+    if (showMines && scene.subFeatures && scene.subFeatures.length) {
+      scene.subFeatures.forEach((sf) => {
+        const topP = project3D(sf.xFt, sf.yFt, 2, cx, cy, scale, vex);
+        const botP = project3D(sf.xFt, sf.yFt, -sf.depthFt, cx, cy, scale, vex);
+        const col = sf.isCave ? "#c084fc" : (sf.isTunnel ? "#facc15" : "#f97316");
+        g.strokeStyle = col;
+        g.lineWidth = 3.0;
+        g.setLineDash(sf.isTunnel ? [5, 3] : []);
+        g.beginPath();
+        g.moveTo(topP[0], topP[1]);
+        g.lineTo(botP[0], botP[1]);
+        g.stroke();
+        g.setLineDash([]);
+        // Draw subterranean chamber / stope node
+        g.fillStyle = col;
+        g.beginPath();
+        g.arc(botP[0], botP[1], sf.isCave || sf.isTunnel ? 5.2 : 4.0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#fde68a";
+        g.font = "bold 10px system-ui, sans-serif";
+        const tag = `${sf.shortName} (${sf.distMi.toFixed(1)}mi)`;
+        g.fillText(tag, botP[0] + 6, botP[1] - 3);
       });
     }
 
@@ -339,11 +368,15 @@
     }
   }
 
-  window.openXray3dTwin = async function openXray3dTwin(ctx) {
+  window.openXray3dTwin = async function openXray3dTwin(ctxOrLat, lonArg, addrArg) {
+    let ctx = ctxOrLat;
+    if (typeof ctxOrLat === "number" && typeof lonArg === "number") {
+      ctx = { lat: ctxOrLat, lon: lonArg, streetAddr: addrArg || `${ctxOrLat.toFixed(5)}, ${lonArg.toFixed(5)}`, elevFt: 485, soilStr: "" };
+    }
     if (!ctx) return;
     modal.classList.add("open");
     document.getElementById("x3d-title").textContent = `🧊 3D Twin: ${ctx.streetAddr}`;
-    document.getElementById("x3d-sub").textContent = "Loading 3D LiDAR surface, SSURGO bedrock horizon & nearby NWIS boreholes...";
+    document.getElementById("x3d-sub").textContent = "Loading 3D LiDAR surface, SSURGO bedrock, NWIS boreholes & subterranean mines/caverns...";
 
     const lat = ctx.lat, lon = ctx.lon;
     const baseElevFt = parseFloat(ctx.elevFt) || 460.0;
@@ -357,9 +390,12 @@
     const bedrockDepthFt = bedM ? parseFloat(bedM[1]) : 8.5;
     const waterTableFt = wtM ? parseFloat(wtM[1]) : 24.0;
 
-    // Load Master Boreholes JSON once
+    // Load Master Boreholes & Subterranean Mines/Caves JSON once
     if (!cachedBoreholes) {
       cachedBoreholes = await fetch(`${mobPfx}nwis_3d_boreholes_master.json`).then(r => r.json()).catch(() => []);
+    }
+    if (!cachedSubterranean) {
+      cachedSubterranean = await fetch(`${mobPfx}nj_subterranean_master.json`).then(r => r.json()).catch(() => ({ points: [] }));
     }
 
     // Check if inside Washington or Pittstown pre-baked AWS 2017 QL2 HD point-cloud cores
@@ -407,6 +443,31 @@
     }
     nearWells.sort((a, b) => a.distMi - b.distMi);
 
+    // Nearby Subterranean Mines, Limestone Caverns, Tunnels & Karst Features (within ~4.5 miles)
+    const nearSub = [];
+    for (const pt of ((cachedSubterranean && cachedSubterranean.points) || [])) {
+      if (pt.cat === "Quarry / Excavation" || pt.cat === "Karst / Fault Spring") continue;
+      const dx = (pt.lon - lon) * ftPerDegLon;
+      const dy = (pt.lat - lat) * ftPerDegLat;
+      const distFt = Math.hypot(dx, dy);
+      if (distFt <= 24000) {
+        const clampRatio = distFt > halfSpanFt * 0.88 ? (halfSpanFt * 0.88) / distFt : 1.0;
+        const isCave = pt.cat.includes("Cavern") || pt.cat.includes("Karst");
+        const isTunnel = pt.cat.includes("Tunnel");
+        const estDepth = pt.cat.includes("Major") ? 285 : (pt.cat.includes("Deep") ? 310 : (isCave ? 135 : (isTunnel ? 165 : 210)));
+        nearSub.push({
+          xFt: dx * clampRatio,
+          yFt: dy * clampRatio,
+          distMi: distFt / 5280,
+          depthFt: estDepth,
+          isCave,
+          isTunnel,
+          shortName: String(pt.name || pt.cat).slice(0, 26)
+        });
+      }
+    }
+    nearSub.sort((a, b) => a.distMi - b.distMi);
+
     const meshData = await fetchLive3depGrid(lat, lon, halfSpanFt, baseElevFt);
 
     scene = {
@@ -416,6 +477,7 @@
       waterTableFt,
       ql2Points,
       wells: nearWells.slice(0, 10),
+      subFeatures: nearSub.slice(0, 8),
       meshN: meshData.N,
       meshGrid: meshData.grid
     };

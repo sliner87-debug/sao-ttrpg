@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NW New Jersey Subterranean Shafts, Mines, Caverns, Tunnels & Karst GIS Atlas</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0b111e" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #070b14; color: #e2e8f0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    #map { width: 100%; height: 100%; background: #070b14; }
+    #sub-hud-panel {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      width: min(370px, 93vw);
+      max-height: calc(100vh - 82px);
+      background: rgba(11, 17, 30, 0.96);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 10px;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.82);
+      z-index: 1500;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sub-body {
+      padding: 10px 12px 12px;
+      overflow-y: auto;
+      max-height: calc(100vh - 126px);
+    }
+    .sub-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+    .sub-kpi {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(71, 85, 105, 0.5);
+      border-radius: 6px;
+      padding: 5px 4px;
+      text-align: center;
+    }
+    .sub-kpi b { display: block; font-size: 13.5px; color: #fbbf24; }
+    .sub-kpi span { font-size: 9.5px; color: #94a3b8; }
+    .sub-jumps {
+      display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;
+    }
+    .sub-btn {
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      border: 1px solid rgba(100, 116, 139, 0.45);
+      border-radius: 5px;
+      padding: 4px 7px;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sub-btn:hover, .sub-btn.active {
+      background: #d97706; color: #fff; border-color: #fbbf24;
+    }
+    .sub-search {
+      width: 100%;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 12px;
+      margin-bottom: 7px;
+    }
+    .sub-toggles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 8px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+      border-radius: 7px;
+      padding: 6px 8px;
+      margin-bottom: 8px;
+      font-size: 10.8px;
+    }
+    .sub-toggles label {
+      display: flex; align-items: center; gap: 5px; cursor: pointer;
+    }
+    .sub-toggles input { accent-color: #f59e0b; }
+    #sub-list {
+      max-height: 235px;
+      overflow-y: auto;
+      border-top: 1px solid rgba(51, 65, 85, 0.6);
+      padding-top: 6px;
+    }
+    .sub-item {
+      padding: 6px 7px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(51, 65, 85, 0.45);
+      margin-bottom: 5px;
+      cursor: pointer;
+    }
+    .sub-item:hover { border-color: #fbbf24; background: rgba(30, 41, 59, 0.9); }
+    .sub-item-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      font-size: 11.5px; font-weight: 700; color: #f8fafc;
+    }
+    .sub-badge {
+      font-size: 9.5px; padding: 1px 5px; border-radius: 4px; font-weight: 700; white-space: nowrap;
+    }
+    .sub-item-meta { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+    .leaflet-popup-content-wrapper {
+      background: #0f172a; color: #e2e8f0; border: 1px solid #38bdf8; border-radius: 8px;
+    }
+    .leaflet-popup-tip { background: #0f172a; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div id="sub-hud-panel">
+    <div class="sub-body">
+      <div style="font-size:12.5px;font-weight:800;color:#fbbf24;margin-bottom:6px;">
+        ⛏️ NW NJ Subterranean Shafts, Caverns, Tunnels & Karst
+      </div>
+      <div class="sub-kpis">
+        <div class="sub-kpi"><b id="kpi-mines">528</b><span>Mines/Shafts</span></div>
+        <div class="sub-kpi"><b id="kpi-caves">13</b><span>Caves/Tunnels</span></div>
+        <div class="sub-kpi"><b id="kpi-faults">700</b><span>Bedrock Faults</span></div>
+        <div class="sub-kpi"><b id="kpi-wells">1,292</b><span>3D Boreholes</span></div>
+      </div>
+
+      <div style="font-size:10px;color:#94a3b8;margin-bottom:4px;">Quick-Jump Subterranean Sectors:</div>
+      <div class="sub-jumps">
+        <button class="sub-btn" onclick="jumpTo(40.761595,-74.972016,14)">📍 12 Prosper Way</button>
+        <button class="sub-btn" onclick="jumpTo(40.7996,-74.9965,14)">⛏️ Oxford / Ahles Mines</button>
+        <button class="sub-btn" onclick="jumpTo(40.6685,-74.8920,14)">🔥 High Bridge / Solitude</button>
+        <button class="sub-btn" onclick="jumpTo(40.6496,-75.0258,14)">🚇 Musconetcong Tunnel</button>
+        <button class="sub-btn" onclick="jumpTo(40.9108,-74.9225,13)">🦇 Jenny Jump Cavern</button>
+        <button class="sub-btn" onclick="jumpTo(40.6080,-74.9580,13)">📍 Pittstown</button>
+      </div>
+
+      <input type="text" id="sub-search-box" class="sub-search" placeholder="Search mines, caves, tunnels, ore, municipality..." />
+
+      <div class="sub-jumps" id="cat-filters">
+        <button class="sub-btn active" data-cat="ALL">All (1,410)</button>
+        <button class="sub-btn" data-cat="MINE">⛏️ Mines</button>
+        <button class="sub-btn" data-cat="CAVE">🦇 Caverns</button>
+        <button class="sub-btn" data-cat="TUNNEL">🚇 Tunnels</button>
+        <button class="sub-btn" data-cat="KARST">🕳️ Karst/Collapse</button>
+        <button class="sub-btn" data-cat="SPRING">💧 Springs</button>
+        <button class="sub-btn" data-cat="DEEP">🔩 Deep Shafts</button>
+        <button class="sub-btn" data-cat="DROWNED">🌊 Drowned</button>
+      </div>
+
+      <div class="sub-toggles">
+        <label><input type="checkbox" id="tg-karst" checked> 🕳️ Karst Belts (21)</label>
+        <label><input type="checkbox" id="tg-faults" checked> ⚡ Bedrock Faults (700)</label>
+        <label><input type="checkbox" id="tg-dikes" checked> 🌋 Igneous Dikes (75)</label>
+        <label><input type="checkbox" id="tg-bathy" checked> 🌊 Bathymetry (6.8k)</label>
+        <label><input type="checkbox" id="tg-boreholes"> 🔩 1,256 NWIS Shafts</label>
+        <label><input type="checkbox" id="tg-mag"> 🧲 Mag/Gravity (#9)</label>
+        <label><input type="checkbox" id="tg-lband"> 📡 24cm L-Band SAR</label>
+        <label><input type="checkbox" id="tg-mineral"> 🧪 10m Mineralogy</label>
+      </div>
+
+      <div style="font-size:10.5px;color:#cbd5e1;margin-bottom:4px;display:flex;justify-content:space-between;">
+        <span>Closest Subterranean Features:</span>
+        <span id="sub-match-count" style="color:#38bdf8;font-weight:700;">Loading...</span>
+      </div>
+      <div id="sub-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const map = L.map("map", { zoomControl: false, preferCanvas: true }).setView([40.735, -74.965], 11);
+    window.map = map;
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+
+    const lidarHillshade = L.tileLayer(
+      "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/tile/{z}/{y}/{x}",
+      { maxZoom: 19, attribution: "USGS 3DEP Bare-Earth LiDAR" }
+    );
+    const esriSat = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 19, attribution: "Esri World Imagery" }
+    );
+    const darkTopo = L.tileLayer(
+      "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+      { maxZoom: 20, attribution: "Carto Dark" }
+    ).addTo(map);
+    const usgsTopo = L.tileLayer(
+      "https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 16, attribution: "USGS Topo" }
+    );
+    const njgin1930 = L.tileLayer.wms("https://img.nj.gov/imagerywms/BlackWhite1930", {
+      layers: "BlackWhite1930", format: "image/png", transparent: true, maxZoom: 20, attribution: "NJGIN 1930 Aerial"
+    });
+    const njgin1995 = L.tileLayer.wms("https://img.nj.gov/imagerywms/Infrared1995", {
+      layers: "Infrared1995", format: "image/png", transparent: true, maxZoom: 20, attribution: "NJGIN 1995 CIR"
+    });
+    const njgin2020 = L.tileLayer.wms("https://img.nj.gov/imagerywms/Natural2020", {
+      layers: "Natural2020", format: "image/png", transparent: true, maxZoom: 20, attribution: "NJGIN 2020 6-in"
+    });
+
+    L.control.layers({
+      "🌑 Subterranean Dark Tactical": darkTopo,
+      "🛰️ High-Res Satellite": esriSat,
+      "🛩️ NJGIN 2020 6-Inch Leaf-Off": njgin2020,
+      "🌲 NJGIN 1995 Leaf-Off CIR": njgin1995,
+      "🕰️ NJGIN 1930 Historical B&W": njgin1930,
+      "🗺️ USGS 1:24k Topographic": usgsTopo,
+      "⛰️ USGS 3DEP Bare-Earth LiDAR": lidarHillshade
+    }, {}, { position: "topright" }).addTo(map);
+
+    // Anchor benchmarks
+    L.circleMarker([40.761595, -74.972016], { radius: 8, color: "#fff", weight: 2, fillColor: "#22c55e", fillOpacity: 1 })
+      .bindPopup("<b>📍 12 Prosper Way, Washington NJ 07882</b><br>Primary North Sector Benchmark").addTo(map);
+    L.circleMarker([40.608000, -74.958000], { radius: 8, color: "#fff", weight: 2, fillColor: "#38bdf8", fillOpacity: 1 })
+      .bindPopup("<b>📍 Pittstown NJ Corridor Center</b><br>Primary South Sector Benchmark").addTo(map);
+
+    function jumpTo(lat, lon, z) {
+      map.flyTo([lat, lon], z || 14, { duration: 0.9 });
+    }
+    window.jumpTo = jumpTo;
+
+    const layers = {
+      points: L.layerGroup().addTo(map),
+      karst: L.layerGroup().addTo(map),
+      faults: L.layerGroup().addTo(map),
+      dikes: L.layerGroup().addTo(map),
+      bathy: L.layerGroup().addTo(map),
+      boreholes: L.layerGroup(),
+      mag: L.layerGroup(),
+      lband: L.layerGroup(),
+      mineral: L.layerGroup()
+    };
+
+    const WASH_BOUNDS = [[40.652, -75.150], [40.871, -74.794]];
+    const PITT_BOUNDS = [[40.499, -75.136], [40.717, -74.780]];
+    L.imageOverlay("mobile_maps/lband_radar_washington_15mi.png", WASH_BOUNDS, { opacity: 0.72 }).addTo(layers.lband);
+    L.imageOverlay("mobile_maps/lband_radar_pittstown_15mi.png", PITT_BOUNDS, { opacity: 0.72 }).addTo(layers.lband);
+    L.imageOverlay("mobile_maps/mineralogy_emit_washington_15mi.png", WASH_BOUNDS, { opacity: 0.74 }).addTo(layers.mineral);
+    L.imageOverlay("mobile_maps/mineralogy_emit_pittstown_15mi.png", PITT_BOUNDS, { opacity: 0.74 }).addTo(layers.mineral);
+
+    const CAT_STYLE = {
+      "Major Underground Mine": { color: "#ef4444", radius: 8.5, group: "MINE", badge: "#7f1d1d" },
+      "Abandoned Mine":         { color: "#f59e0b", radius: 5.5, group: "MINE", badge: "#78350f" },
+      "Historic Topo Mine / Shaft": { color: "#fb923c", radius: 5.0, group: "MINE", badge: "#7c2d12" },
+      "Limestone Cavern":       { color: "#c084fc", radius: 8.5, group: "CAVE", badge: "#581c87" },
+      "Subterranean Tunnel":    { color: "#38bdf8", radius: 8.5, group: "TUNNEL", badge: "#0c4a6e" },
+      "Karst Sinkhole Zone":    { color: "#e879f9", radius: 8.0, group: "KARST", badge: "#701a75" },
+      "Mine Subsidence Zone":   { color: "#fb7185", radius: 8.0, group: "KARST", badge: "#881337" },
+      "Subsidence / Collapse":  { color: "#f43f5e", radius: 5.0, group: "KARST", badge: "#881337" },
+      "Karst / Fault Spring":   { color: "#22d3ee", radius: 4.5, group: "SPRING", badge: "#164e63" },
+      "Deep Exploration Shaft": { color: "#facc15", radius: 6.5, group: "DEEP", badge: "#713f12" },
+      "Quarry / Excavation":    { color: "#94a3b8", radius: 4.2, group: "DEEP", badge: "#334155" },
+      "Drowned Pre-Reservoir":  { color: "#0ea5e9", radius: 8.0, group: "DROWNED", badge: "#0369a1" }
+    };
+
+    let allRecords = [];
+    let activeCat = "ALL";
+    let markerById = new Map();
+
+    function renderPoints() {
+      const q = (document.getElementById("sub-search-box").value || "").trim().toLowerCase();
+      layers.points.clearLayers();
+      markerById.clear();
+
+      const matched = allRecords.filter((r) => {
+        const st = CAT_STYLE[r.cat] || { group: "MINE" };
+        if (activeCat !== "ALL" && st.group !== activeCat) return false;
+        if (!q) return true;
+        return (`${r.name} ${r.cat} ${r.sub} ${r.muni} ${JSON.stringify(r.attrs || {})}`).toLowerCase().includes(q);
+      });
+
+      document.getElementById("sub-match-count").textContent = `${matched.length.toLocaleString()} shown`;
+
+      matched.forEach((pt) => {
+        const st = CAT_STYLE[pt.cat] || { color: "#fbbf24", radius: 5, badge: "#78350f" };
+        const notes = (pt.attrs && (pt.attrs.notes || pt.attrs.COMMENTS || pt.attrs.DESCRIPTIO)) || "";
+        const m = L.circleMarker([pt.lat, pt.lon], {
+          radius: st.radius,
+          color: "#090d16",
+          weight: 1.3,
+          fillColor: st.color,
+          fillOpacity: 0.93
+        });
+        const safeName = pt.name.replace(/'/g, "").replace(/"/g, "");
+        m.bindPopup(`
+          <div style="min-width:235px;max-width:295px;font-size:12px;line-height:1.38;">
+            <div style="font-size:10px;font-weight:800;color:${st.color};text-transform:uppercase;">${pt.cat} • ${pt.id}</div>
+            <div style="font-size:13.5px;font-weight:800;color:#f8fafc;margin:2px 0 4px;">${pt.name}</div>
+            <div><b>Geology / Ore / Spec:</b> ${pt.sub}</div>
+            ${pt.muni ? `<div><b>Location:</b> ${pt.muni}</div>` : ""}
+            <div><b>WGS84:</b> ${pt.lat.toFixed(5)}° N, ${pt.lon.toFixed(5)}° W</div>
+            <div><b>Proximity:</b> ${pt.dist_wash_mi} mi to 12 Prosper | ${pt.dist_pitt_mi} mi to Pittstown</div>
+            ${notes ? `<div style="margin-top:4px;padding:5px;background:#1e293b;border-radius:5px;font-size:11px;color:#cbd5e1;">${notes}</div>` : ""}
+            <div style="font-size:10px;color:#64748b;margin-top:4px;">Source: ${pt.source}</div>
+            <div style="display:flex;gap:6px;margin-top:7px;">
+              <button onclick="window.openXray3dTwin && window.openXray3dTwin(${pt.lat},${pt.lon},'${safeName}')"
+                style="flex:1;background:#d97706;color:#fff;border:none;border-radius:5px;padding:5px 7px;font-size:11px;font-weight:700;cursor:pointer;">
+                🧊 3D Cutaway
+              </button>
+              <button onclick="map.fire('click',{latlng:L.latLng(${pt.lat},${pt.lon})})"
+                style="flex:1;background:#0284c7;color:#fff;border:none;border-radius:5px;padding:5px 7px;font-size:11px;font-weight:700;cursor:pointer;">
+                🛰️ X-Ray OSINT
+              </button>
+            </div>
+          </div>
+        `);
+        m.addTo(layers.points);
+        markerById.set(pt.id, m);
+      });
+
+      // Render top 80 closest in sidebar list
+      const listEl = document.getElementById("sub-list");
+      listEl.innerHTML = matched.slice(0, 80).map((pt) => {
+        const st = CAT_STYLE[pt.cat] || { color: "#fbbf24", badge: "#78350f" };
+        return `
+          <div class="sub-item" data-id="${pt.id}">
+            <div class="sub-item-top">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${pt.name}</span>
+              <span class="sub-badge" style="background:${st.badge};color:#fff;">${pt.cat.split(" ")[0]}</span>
+            </div>
+            <div class="sub-item-meta">${pt.sub} • <b>${pt.dist_wash_mi} mi</b> Wash / <b>${pt.dist_pitt_mi} mi</b> Pitt</div>
+          </div>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll(".sub-item").forEach((el) => {
+        el.addEventListener("click", () => {
+          const rec = allRecords.find((r) => r.id === el.dataset.id);
+          if (!rec) return;
+          map.flyTo([rec.lat, rec.lon], Math.max(map.getZoom(), 14), { duration: 0.7 });
+          const mk = markerById.get(rec.id);
+          if (mk) setTimeout(() => mk.openPopup(), 450);
+        });
+      });
+    }
+
+    async function bootSubterraneanAtlas() {
+      const [subRes, bathyRes, nwisRes, emriRes] = await Promise.all([
+        fetch("mobile_maps/nj_subterranean_master.json").then((r) => r.json()),
+        fetch("mobile_maps/nj_bathymetry_submerged.json").then((r) => r.json()),
+        fetch("mobile_maps/nwis_3d_boreholes_master.json").then((r) => r.json()).catch(() => ({ wells: [] })),
+        fetch("mobile_maps/scan_08_09_10_historic_earthmri_mt.json").then((r) => r.json()).catch(() => ({}))
+      ]);
+
+      // Populate karst polygons
+      (subRes.karst_zones || []).forEach((kz) => {
+        L.polygon(kz.pts, { color: "#c084fc", weight: 1.4, fillColor: "#a855f7", fillOpacity: 0.16 })
+          .bindPopup(`<b>🕳️ Carbonate Karst Sinkhole-Prone Formation</b><br>${kz.label}`)
+          .addTo(layers.karst);
+      });
+
+      // Populate bedrock faults
+      (subRes.faults || []).forEach((fl) => {
+        L.polyline(fl.pts, { color: "#ef4444", weight: 1.8, dashArray: "6,4", opacity: 0.82 })
+          .bindPopup(`<b>⚡ NJGWS Mapped Bedrock Fault / Fracture</b><br>${fl.label}`)
+          .addTo(layers.faults);
+      });
+
+      // Populate dikes
+      (subRes.dikes || []).forEach((dk) => {
+        L.polyline(dk.pts, { color: "#f97316", weight: 2.2, opacity: 0.88 })
+          .bindPopup(`<b>🌋 Igneous Diabase / Pegmatite Dike</b><br>${dk.label}`)
+          .addTo(layers.dikes);
+      });
+
+      // Populate bathymetry contours
+      (bathyRes.contours || []).forEach((ct) => {
+        L.polyline(ct.pts, { color: "#06b6d4", weight: 1.2, opacity: 0.72 })
+          .bindPopup(`<b>🌊 NJDEP Bathymetric Depth Contour</b><br>${ct.lake} • Depth: <b>${ct.depth_ft} ft</b>`)
+          .addTo(layers.bathy);
+      });
+
+      // Populate 1,256 3D USGS NWIS Borehole shafts
+      const wells = Array.isArray(nwisRes) ? nwisRes : (nwisRes.wells || nwisRes.boreholes || []);
+      wells.forEach((w) => {
+        const lat = w.lat ?? w[0], lon = w.lon ?? w[1], depth = w.depth_ft ?? w.d ?? w[2] ?? "?";
+        const id = w.site_no ?? w.id ?? "USGS-NWIS";
+        if (lat && lon) {
+          L.circleMarker([lat, lon], { radius: 3.5, color: "#0f172a", weight: 0.8, fillColor: "#38bdf8", fillOpacity: 0.8 })
+            .bindPopup(`<b>🔩 USGS NWIS Subsurface Borehole</b><br>ID: ${id}<br>Drilled Depth: <b>${depth} ft</b>`)
+            .addTo(layers.boreholes);
+        }
+      });
+
+      // Populate #9 Magnetic & Gravity anomalies
+      const em = emriRes.scan_09_earth_mri_geophysics || {};
+      (em.njgws_magnetic_anomalies || []).forEach((m) => {
+        L.polygon(m.pts, { color: "#ec4899", weight: 1.5, fillColor: "#ec4899", fillOpacity: 0.15 })
+          .bindPopup(`<b>🧲 NJGWS Magnetic Anomaly</b><br>${m.gammas} gammas`).addTo(layers.mag);
+      });
+      (em.njgws_1mgal_gravity_contours || []).forEach((g) => {
+        L.polyline(g.pts, { color: "#eab308", weight: 1.6, dashArray: "5,3" })
+          .bindPopup(`<b>⚖️ NJGWS 1-mGal Gravity Contour</b><br>${g.mgal} mGal`).addTo(layers.mag);
+      });
+
+      // Merge drowned pre-reservoir archaeological works into master subterranean list
+      const drownedPts = (bathyRes.drowned_sites || []).map((d) => ({
+        id: d.id,
+        name: d.name,
+        cat: "Drowned Pre-Reservoir",
+        sub: `${d.waterbody} | Max Basin Depth: ${d.max_depth_ft} ft`,
+        lat: d.lat,
+        lon: d.lon,
+        muni: d.waterbody,
+        dist_wash_mi: +(Math.hypot((d.lat - 40.761595) * 69, (d.lon + 74.972016) * 52.3)).toFixed(2),
+        dist_pitt_mi: +(Math.hypot((d.lat - 40.608000) * 69, (d.lon + 74.958000) * 52.3)).toFixed(2),
+        source: "NJDEP Bathymetry & Pre-Reservoir Historical Survey",
+        attrs: { notes: d.notes }
+      }));
+
+      allRecords = [...(subRes.points || []), ...drownedPts];
+      allRecords.sort((a, b) => Math.min(a.dist_wash_mi, a.dist_pitt_mi) - Math.min(b.dist_wash_mi, b.dist_pitt_mi));
+
+      const mineCnt = allRecords.filter((r) => r.cat.includes("Mine")).length;
+      const caveTunCnt = allRecords.filter((r) => r.cat.includes("Cavern") || r.cat.includes("Tunnel")).length;
+      document.getElementById("kpi-mines").textContent = mineCnt.toLocaleString();
+      document.getElementById("kpi-caves").textContent = caveTunCnt.toLocaleString();
+      document.getElementById("kpi-faults").textContent = (subRes.faults || []).length.toLocaleString();
+      document.getElementById("kpi-wells").textContent = (wells.length + 36).toLocaleString();
+
+      renderPoints();
+    }
+
+    document.getElementById("sub-search-box").addEventListener("input", renderPoints);
+    document.querySelectorAll("#cat-filters .sub-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#cat-filters .sub-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeCat = btn.dataset.cat;
+        renderPoints();
+      });
+    });
+
+    const toggleBind = [
+      ["tg-karst", "karst"], ["tg-faults", "faults"], ["tg-dikes", "dikes"],
+      ["tg-bathy", "bathy"], ["tg-boreholes", "boreholes"], ["tg-mag", "mag"],
+      ["tg-lband", "lband"], ["tg-mineral", "mineral"]
+    ];
+    toggleBind.forEach(([id, key]) => {
+      document.getElementById(id).addEventListener("change", (e) => {
+        if (e.target.checked) layers[key].addTo(map);
+        else map.removeLayer(layers[key]);
+      });
+    });
+
+    bootSubterraneanAtlas();
+  </script>
+  <script src="mobile_maps/window_manager.js"></script>
+  <script src="mobile_maps/xray_3d_viewer.js"></script>
+  <script type="module" src="mobile_maps/ai_xray_inspector.js"></script>
+</body>
+</html>
